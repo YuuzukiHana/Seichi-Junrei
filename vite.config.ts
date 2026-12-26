@@ -91,7 +91,7 @@ function manualChunks(id: string): string | undefined {
     }
 
     if (/^@dnd-kit\//.test(dependency)) {
-      return isAndroidTarget ? 'vendor-dnd' : 'travel-web';
+      return 'travel-web';
     }
 
     if (/^(?:qrcode|lz-string)(?:\/|$)/.test(dependency)) {
@@ -110,9 +110,9 @@ function manualChunks(id: string): string | undefined {
 
   const source = file.slice(sourceAt + 5);
 
-  // Keep every view and dialog in the already-loaded web app. A first click
-  // must work even if a browser blocks workers or has not claimed the tab yet.
-  if (!isAndroidTarget && (source === 'App.tsx' || source.startsWith('components/'))) {
+  // Use the same locally loaded tool set on web and Android. No first click
+  // depends on a live connection or an already active service worker.
+  if (source === 'App.tsx' || source.startsWith('components/')) {
     return 'travel-web';
   }
 
@@ -151,6 +151,11 @@ const chunkOutput = {
 export default defineConfig({
   root: projectRoot,
   base: isAndroidTarget ? './' : WEB_BASE,
+  define: {
+    'import.meta.env.SEICHI_BUNDLED_STICKERS': isAndroidTarget
+      ? JSON.stringify(JSON.parse(fs.readFileSync(path.join(projectRoot, 'public/stickers/manifest.json'), 'utf8')).uniqueAssets)
+      : '0',
+  },
   resolve: {
     alias: {
       '@': path.resolve(projectRoot, 'src'),

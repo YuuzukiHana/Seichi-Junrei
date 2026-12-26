@@ -173,7 +173,7 @@ export const HomeMap = React.forwardRef<HomeMapHandle, HomeMapProps>(function Ho
         </div>
         <div className="hm-actions">
           <div className="hm-quick-tools">
-            {import.meta.env.VITE_APP_TARGET !== 'android' && <HomeOffline />}
+            <HomeOffline />
             <button type="button" onClick={() => setSheet('help')} className="hm-guide">
               <CircleHelp size={16} aria-hidden="true" />使用指南
             </button>

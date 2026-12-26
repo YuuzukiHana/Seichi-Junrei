@@ -1569,7 +1569,7 @@ function StickerBrowser({
       </div>
 
       {children}
-      {webPacks && <LibraryOffline />}
+      <LibraryOffline />
 
       {showFallback && (
         <p className="ofs-notice" role="status">

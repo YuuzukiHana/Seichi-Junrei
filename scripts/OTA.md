@@ -4,6 +4,8 @@
 
 ## 生成离线发布文件
 
+第 2 版网页资源兼容原生壳 1 和 2。构建时设置 `VITE_OTA_RELEASE=2` 并运行 `npm run build:android`，不需要重建 APK。客户端在「巡礼地图 → 已保存」显示当前资源版本。后续发布应同步递增环境变量和签名序号，保留当前发布的分片直到新清单生效。
+
 使用 Node.js 22.2 或更高版本、与目标 APK 对应的 `dist-android` 构建产物、P-256 私钥。Android 公钥资源 `R.string.seichi_ota_key` 使用单行标准 Base64 编码的 DER SPKI。私钥与 Android APK 签名密钥分开保管。脚本不会构建、访问网络或部署。
 
 ```text

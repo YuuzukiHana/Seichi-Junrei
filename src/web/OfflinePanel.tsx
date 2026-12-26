@@ -5,9 +5,12 @@ import './offline.css';
 
 const mib = (bytes: number) => Math.ceil(bytes / 1048576);
 const fmt = (value: number) => value.toLocaleString('zh-CN');
+const bundled = Number(import.meta.env.SEICHI_BUNDLED_STICKERS) || 0;
 
 function PackControls({ compact = false }: { compact?: boolean }) {
-  const data = useOffline();
+  const browser = useOffline();
+  const data = bundled ? { ...browser, ready: true, checking: false, available: bundled,
+    total: bundled, bytes: 1, totalBytes: 1 } : browser;
   const complete = data.available === data.total;
   const percent = Math.floor(100 * data.bytes / data.totalBytes);
   return (
@@ -37,7 +40,10 @@ function PackControls({ compact = false }: { compact?: boolean }) {
         {data.warning && <p>{data.warning}</p>}
         {!data.ready && !data.checking && <p>当前页仍可使用。要离线重开，请在支持离线存储的浏览器中联网打开本站并等候保存。</p>}
         {data.downloading && <p>请保持网页打开。可关闭此面板，已完成的分包会保留。</p>}
-        {!compact && !data.downloading && (
+        {!compact && bundled > 0 && (
+          <p>应用资源第 {import.meta.env.VITE_OTA_RELEASE || '1'} 版 · 贴图和工具均在本机，可离线使用。联网时自动检查资源更新，下次冷启动生效。</p>
+        )}
+        {!compact && !bundled && !data.downloading && (
           <p>{complete ? '可以离线搜索、合成和导出全部贴图。' : '基础包为每部作品保留一张贴图。出发前可下载其余原图与缩略图。'} 清理网站数据会移除离线文件。</p>
         )}
         {!compact && <p>断网时地图显示本地线路。街道图、实时信息与外部导航需要网络。</p>}
@@ -47,14 +53,14 @@ function PackControls({ compact = false }: { compact?: boolean }) {
 }
 
 export function LibraryOffline() {
-  return webPacks ? <PackControls compact /> : null;
+  return webPacks || bundled ? <PackControls compact /> : null;
 }
 
 export function HomeOffline() {
   const dialog = React.useRef<HTMLDialogElement>(null);
   const data = useOffline();
-  if (!webPacks) return null;
-  const done = data.ready && data.available === data.total;
+  if (!webPacks && !bundled) return null;
+  const done = bundled > 0 || (data.ready && data.available === data.total);
   return (
     <>
       <button type="button" className="hm-guide sj-pack-open" data-action="open-offline"
