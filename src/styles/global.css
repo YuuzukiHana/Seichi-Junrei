@@ -1,0 +1,137 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: 'Noto Sans SC', 'Noto Sans JP', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--hero-gradient);
+    background-attachment: fixed;
+    color: var(--ink-primary);
+    overflow-x: clip;
+    transition: background-color 0.45s ease, color 0.35s ease;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-color: var(--border-hairline);
+  }
+}
+
+/* Subtle SVG noise washi paper texture layer */
+.washi-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  opacity: var(--washi-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Japanese vertical editorial typography */
+.vertical-jp {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.18em;
+}
+
+/* Tabular mono numbers for train times, lat/lng, budgets */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Japanese hard railway ticket (Kippu) silhouette with side punch notches */
+.kippu-card {
+  position: relative;
+  background: var(--bg-surface);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-ticket);
+  border-radius: 14px;
+}
+
+.kippu-divider {
+  border-top: 1px dashed var(--border-dashed);
+}
+
+.kippu-notch-left,
+.kippu-notch-right {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.kippu-notch-left {
+  left: -8px;
+}
+
+.kippu-notch-right {
+  right: -8px;
+}
+
+/* Leaflet visual polish */
+.leaflet-container {
+  font-family: 'Noto Sans SC', 'Noto Sans JP', sans-serif !important;
+  background: var(--bg-tint) !important;
+}
+
+.leaflet-tile-pane {
+  filter: var(--map-tile-filter);
+}
+
+.leaflet-popup-content-wrapper {
+  background: var(--bg-elevated) !important;
+  color: var(--ink-primary) !important;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px !important;
+  box-shadow: var(--shadow-ticket) !important;
+}
+
+.leaflet-popup-tip {
+  background: var(--bg-elevated) !important;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-dashed);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] *::before,
+[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

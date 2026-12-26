@@ -1,0 +1,107 @@
+/* ==========================================================================
+   Seichi-Junrei Design Tokens — 4-State Anime Film Editorial Theme Matrix
+   Inspired by kimishinu, liz-bluebird, yagakimi, yorukura, kamiinabotan,
+   cho-kaguyahime, and wata-tabe.
+   LOCKED IN WAVE 0 — READ-ONLY FOR WAVES 1-2 WORKERS.
+   ========================================================================== */
+
+:root,
+[data-theme='winter-day'] {
+  --bg-canvas: #f5f8fc;
+  --bg-surface: rgba(255, 255, 255, 0.86);
+  --bg-elevated: #ffffff;
+  --bg-tint: #eaf1f9;
+  --bg-glass: rgba(247, 250, 255, 0.78);
+  --ink-primary: #17263c;
+  --ink-secondary: #4e6480;
+  --ink-muted: #7a8fa8;
+  --accent-primary: #2d5d8c;
+  --accent-secondary: #7baad4;
+  --accent-soft: rgba(45, 93, 140, 0.11);
+  --accent-warm: #c96b6b;
+  --border-hairline: rgba(30, 56, 92, 0.14);
+  --border-dashed: rgba(45, 93, 140, 0.28);
+  --shadow-ticket: 0 12px 32px -12px rgba(23, 38, 60, 0.14), 0 2px 6px rgba(23, 38, 60, 0.05);
+  --shadow-glow: 0 0 24px rgba(123, 170, 212, 0.28);
+  --hero-gradient: radial-gradient(120% 90% at 15% 10%, rgba(168, 206, 238, 0.38), transparent 58%),
+    radial-gradient(90% 80% at 88% 18%, rgba(212, 229, 248, 0.55), transparent 60%),
+    linear-gradient(180deg, #f7faff 0%, #eef4fb 100%);
+  --washi-opacity: 0.045;
+  --map-tile-filter: saturate(0.88) brightness(1.02) contrast(0.98);
+  --is-dark: 0;
+}
+
+[data-theme='summer-day'] {
+  --bg-canvas: #f7faf6;
+  --bg-surface: rgba(255, 255, 253, 0.86);
+  --bg-elevated: #ffffff;
+  --bg-tint: #e8f5ee;
+  --bg-glass: rgba(248, 253, 250, 0.78);
+  --ink-primary: #17302a;
+  --ink-secondary: #466960;
+  --ink-muted: #729188;
+  --accent-primary: #217a6b;
+  --accent-secondary: #2e93c4;
+  --accent-soft: rgba(33, 122, 107, 0.12);
+  --accent-warm: #d9823b;
+  --border-hairline: rgba(23, 48, 42, 0.13);
+  --border-dashed: rgba(33, 122, 107, 0.3);
+  --shadow-ticket: 0 12px 32px -12px rgba(23, 48, 42, 0.13), 0 2px 6px rgba(23, 48, 42, 0.05);
+  --shadow-glow: 0 0 24px rgba(46, 147, 196, 0.25);
+  --hero-gradient: radial-gradient(120% 90% at 18% 8%, rgba(125, 205, 234, 0.32), transparent 56%),
+    radial-gradient(95% 85% at 85% 22%, rgba(164, 224, 194, 0.38), transparent 60%),
+    linear-gradient(180deg, #f9fdfb 0%, #eef7f3 100%);
+  --washi-opacity: 0.04;
+  --map-tile-filter: saturate(1.04) brightness(1.01);
+  --is-dark: 0;
+}
+
+[data-theme='winter-night'] {
+  --bg-canvas: #0b1224;
+  --bg-surface: rgba(18, 28, 52, 0.84);
+  --bg-elevated: #162240;
+  --bg-tint: #1b2c52;
+  --bg-glass: rgba(15, 24, 46, 0.76);
+  --ink-primary: #eef4ff;
+  --ink-secondary: #a8bddb;
+  --ink-muted: #7288aa;
+  --accent-primary: #7bc7ff;
+  --accent-secondary: #c59bff;
+  --accent-soft: rgba(123, 199, 255, 0.14);
+  --accent-warm: #ff8fb3;
+  --border-hairline: rgba(154, 196, 255, 0.18);
+  --border-dashed: rgba(123, 199, 255, 0.36);
+  --shadow-ticket: 0 18px 42px -12px rgba(2, 6, 18, 0.72), 0 0 0 1px rgba(123, 199, 255, 0.12);
+  --shadow-glow: 0 0 28px rgba(123, 199, 255, 0.38), 0 0 56px rgba(197, 155, 255, 0.18);
+  --hero-gradient: radial-gradient(110% 85% at 20% 10%, rgba(62, 108, 198, 0.34), transparent 60%),
+    radial-gradient(90% 80% at 82% 20%, rgba(140, 88, 206, 0.24), transparent 62%),
+    linear-gradient(180deg, #090f1f 0%, #101b36 100%);
+  --washi-opacity: 0.025;
+  --map-tile-filter: brightness(0.95) contrast(1.06);
+  --is-dark: 1;
+}
+
+[data-theme='summer-night'] {
+  --bg-canvas: #091422;
+  --bg-surface: rgba(15, 31, 49, 0.84);
+  --bg-elevated: #132840;
+  --bg-tint: #183452;
+  --bg-glass: rgba(13, 27, 44, 0.76);
+  --ink-primary: #effaf7;
+  --ink-secondary: #9ec8c6;
+  --ink-muted: #689496;
+  --accent-primary: #5eead4;
+  --accent-secondary: #fbbf24;
+  --accent-soft: rgba(94, 234, 212, 0.14);
+  --accent-warm: #ff9a76;
+  --border-hairline: rgba(94, 234, 212, 0.18);
+  --border-dashed: rgba(251, 191, 36, 0.34);
+  --shadow-ticket: 0 18px 42px -12px rgba(2, 10, 18, 0.74), 0 0 0 1px rgba(94, 234, 212, 0.14);
+  --shadow-glow: 0 0 28px rgba(94, 234, 212, 0.34), 0 0 56px rgba(251, 191, 36, 0.18);
+  --hero-gradient: radial-gradient(110% 85% at 18% 12%, rgba(34, 148, 144, 0.28), transparent 58%),
+    radial-gradient(90% 80% at 85% 18%, rgba(217, 134, 62, 0.22), transparent 60%),
+    linear-gradient(180deg, #07111e 0%, #0f2238 100%);
+  --washi-opacity: 0.025;
+  --map-tile-filter: brightness(0.96) contrast(1.05);
+  --is-dark: 1;
+}

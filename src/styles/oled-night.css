@@ -1,0 +1,968 @@
+/* OLED 极夜，仅在冬夜与夏夜主题下启用。 */
+
+html[data-oled="true"][data-theme="winter-night"],
+html[data-oled="true"][data-theme="summer-night"] {
+  --bg-canvas: #000000;
+  --bg-page: #000000;
+  --bg-surface: #080B10;
+  --bg-elevated: #080B10;
+  --bg-glass: #080B10;
+  --bg-tint: #101720;
+  --ink-primary: #E6EDF5;
+  --ink-secondary: #B4C4D5;
+  --ink-muted: #95A9BD;
+  --accent-primary: #A6D5F5;
+  --accent-secondary: #E8BF86;
+  --accent-warm: #EBC48E;
+  --accent-soft: rgba(157, 205, 242, 0.1);
+  --border-hairline: rgba(255,255,255,0.09);
+  --border-dashed: rgba(166, 213, 245, 0.24);
+  --shadow-ticket: none;
+  --shadow-glow: none;
+  --hero-gradient: linear-gradient(180deg, #000000, #000000);
+  --washi-opacity: 0;
+  --map-tile-filter: brightness(0.78) contrast(1.12);
+  --is-dark: 1;
+
+  color-scheme: dark;
+  background: #000000;
+  color: #E6EDF5;
+}
+
+html[data-oled="true"][data-theme="summer-night"] {
+  --accent-primary: #A8DAD9;
+  --accent-secondary: #EAC18A;
+  --accent-soft: rgba(154, 212, 211, 0.1);
+  --border-dashed: rgba(168, 218, 217, 0.24);
+}
+
+html[data-oled="true"][data-theme="winter-night"] body,
+html[data-oled="true"][data-theme="summer-night"] body {
+  background: #000000;
+  color: #E6EDF5;
+}
+
+html[data-oled="true"]:is(
+  [data-theme="winter-night"],
+  [data-theme="summer-night"]
+) :where(#root, .app-shell, .app-page, .page-shell) {
+  background: #000000;
+  color: var(--ink-primary);
+}
+
+html[data-oled="true"]:is(
+  [data-theme="winter-night"],
+  [data-theme="summer-night"]
+) :where(
+  .card,
+  .panel,
+  .glass-card,
+  .glass-panel,
+  .surface-card,
+  .ticket-card,
+  .ticket-panel,
+  .itinerary-card,
+  .day-card,
+  .spot-card,
+  .hotel-card,
+  .transport-card,
+  .collection-card,
+  .today-glance-card,
+  .today-glance-card .glance-stop,
+  .leaflet-popup-content-wrapper,
+  .leaflet-control-layers
+) {
+  background: #080B10;
+  border: 1px solid rgba(255,255,255,0.09);
+  color: #E6EDF5;
+  box-shadow: none;
+}
+
+html[data-oled="true"]:is(
+  [data-theme="winter-night"],
+  [data-theme="summer-night"]
+) .leaflet-container {
+  background: #000000;
+}
+
+/* 只过滤底图瓦片，保留景点、车站、路线和弹窗的原有亮度。 */
+html[data-oled="true"]:is(
+  [data-theme="winter-night"],
+  [data-theme="summer-night"]
+) .leaflet-container :is(
+  .leaflet-tile-pane,
+  .leaflet-tile-pane .leaflet-layer,
+  .leaflet-tile-container
+) {
+  filter: none;
+}
+
+html[data-oled="true"]:is(
+  [data-theme="winter-night"],
+  [data-theme="summer-night"]
+) .leaflet-container .leaflet-tile {
+  filter: brightness(0.78) contrast(1.12);
+}
+
+html[data-oled="true"]:is(
+  [data-theme="winter-night"],
+  [data-theme="summer-night"]
+) .leaflet-container :is(
+  .leaflet-bar a,
+  .leaflet-control-attribution,
+  .leaflet-popup-tip
+) {
+  background: #080B10;
+  color: var(--ink-secondary);
+  border-color: var(--border-hairline);
+  box-shadow: none;
+}
+
+html[data-oled="true"]:is(
+  [data-theme="winter-night"],
+  [data-theme="summer-night"]
+) .leaflet-container :is(
+  .leaflet-control-attribution a,
+  .leaflet-popup-content a,
+  .leaflet-popup-close-button
+) {
+  color: var(--accent-primary);
+}
+
+/* 今日速览 */
+
+.today-glance-card {
+  --glance-accent: var(--accent-primary, #2d5d8c);
+  --glance-text: var(--ink-primary, #17263c);
+  --glance-quiet: var(--ink-secondary, #4e6480);
+  --glance-line: var(--border-hairline, rgba(30, 56, 92, 0.14));
+  --glance-soft: var(--accent-soft, rgba(45, 93, 140, 0.11));
+  --glance-paper: var(--bg-elevated, #ffffff);
+  --glance-action: var(--glance-accent);
+  --glance-action-ink: #ffffff;
+  --glance-gold: #80500c;
+  --glance-gold-bg: #fff0cc;
+  --glance-gold-line: rgba(166, 111, 26, 0.28);
+  --glance-warning: #875019;
+  --glance-warning-bg: rgba(189, 119, 37, 0.1);
+  --glance-radius: 1.25rem;
+
+  position: relative;
+  isolation: isolate;
+  container-name: today-glance;
+  container-type: inline-size;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: clamp(0.75rem, 2.6vw, 1.35rem);
+  border: 1px solid var(--glance-line);
+  border-radius: var(--glance-radius);
+  background: var(--bg-surface, #ffffff);
+  box-shadow: var(--shadow-ticket, 0 8px 26px rgba(23, 38, 60, 0.09));
+  color: var(--glance-text);
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: start;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  -webkit-text-size-adjust: 100%;
+}
+
+.today-glance-card[data-time-of-day="night"] {
+  --glance-action-ink: #091522;
+  --glance-gold: #efc986;
+  --glance-gold-bg: rgba(227, 170, 75, 0.13);
+  --glance-gold-line: rgba(239, 201, 134, 0.28);
+  --glance-warning: #efc38c;
+  --glance-warning-bg: rgba(218, 160, 89, 0.12);
+}
+
+html[data-oled="true"]:is(
+  [data-theme="winter-night"],
+  [data-theme="summer-night"]
+) .today-glance-card {
+  --glance-action: #142633;
+  --glance-action-ink: #B9DEF5;
+  --glance-gold: #EBC48E;
+  --glance-gold-bg: #211A10;
+  --glance-gold-line: rgba(235, 196, 142, 0.23);
+  --glance-warning: #E8BF86;
+  --glance-warning-bg: #1A150F;
+  --glance-paper: #0E151D;
+}
+
+.today-glance-card *,
+.today-glance-card *::before,
+.today-glance-card *::after {
+  box-sizing: border-box;
+}
+
+.today-glance-card :where(
+  header,
+  section,
+  div,
+  h2,
+  h3,
+  p,
+  span,
+  strong,
+  small,
+  button,
+  a
+) {
+  min-width: 0;
+}
+
+.today-glance-card :where(h2, h3, p) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+}
+
+.today-glance-card :is(button, a) {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  background: transparent;
+  box-shadow: none;
+  color: var(--glance-accent);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+  text-decoration: none;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 120ms ease;
+}
+
+.today-glance-card :is(button, a):focus-visible {
+  outline: 3px solid var(--glance-accent);
+  outline-offset: 3px;
+}
+
+.today-glance-card button:disabled {
+  cursor: default;
+  opacity: 0.43;
+}
+
+.today-glance-card :is(button:enabled, a[href]):active {
+  transform: translateY(1px);
+}
+
+.today-glance-card .glance-icon {
+  display: block;
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  color: inherit;
+}
+
+.today-glance-card .glance-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(42%, 7.8rem);
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.today-glance-card .glance-calendar {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 0.45rem;
+}
+
+.today-glance-card .glance-pager {
+  display: grid;
+  grid-template-columns:
+    min(23%, 2.75rem)
+    minmax(0, 1fr)
+    min(23%, 2.75rem);
+  align-items: center;
+  width: min(100%, 15rem);
+}
+
+.today-glance-card .glance-step {
+  width: 100%;
+  padding: 0;
+  background: var(--glance-soft);
+  color: var(--glance-accent);
+  border-radius: 0.8rem;
+}
+
+.today-glance-card .glance-step .glance-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.today-glance-card .glance-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 0.32rem;
+  padding-inline: 0.15rem;
+  color: var(--glance-quiet);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.today-glance-card .glance-today {
+  color: var(--glance-accent);
+  font-size: 0.83rem;
+  font-weight: 700;
+}
+
+.today-glance-card .glance-day strong {
+  color: var(--glance-text);
+  font-size: 1.03rem;
+  font-weight: 760;
+  letter-spacing: -0.025em;
+}
+
+.today-glance-card .glance-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.45rem;
+  color: var(--glance-quiet);
+  font-size: 0.81rem;
+  font-weight: 500;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-glance-card .glance-region {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.today-glance-card .glance-region::before {
+  content: "";
+  display: block;
+  flex: 0 0 auto;
+  width: 0.22rem;
+  height: 0.22rem;
+  border-radius: 50%;
+  background: var(--glance-accent);
+  opacity: 0.68;
+}
+
+.today-glance-card .glance-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  align-items: stretch;
+}
+
+.today-glance-card .glance-oled,
+.today-glance-card .glance-widget {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.48rem;
+  border: 1px solid var(--glance-line);
+  border-radius: 0.8rem;
+  background: var(--glance-paper);
+  color: var(--glance-quiet);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.today-glance-card .glance-oled {
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.today-glance-card .glance-oled-label {
+  display: grid;
+  justify-items: start;
+  gap: 0.05rem;
+  text-align: start;
+}
+
+.today-glance-card .glance-oled-label small {
+  color: var(--glance-quiet);
+  font-size: 0.65rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.today-glance-card .glance-switch {
+  display: flex;
+  flex: 0 0 2.05rem;
+  align-items: center;
+  width: 2.05rem;
+  height: 1.2rem;
+  padding: 0.16rem;
+  border-radius: 999px;
+  background: var(--glance-quiet);
+  transition: background-color 180ms ease;
+}
+
+.today-glance-card .glance-switch::after {
+  content: "";
+  display: block;
+  width: 0.88rem;
+  height: 0.88rem;
+  border-radius: 50%;
+  background: var(--glance-paper);
+  transform: translateX(0);
+  transition: transform 180ms ease;
+}
+
+.today-glance-card .glance-oled[aria-checked="true"] {
+  background: var(--glance-soft);
+  color: var(--glance-accent);
+}
+
+.today-glance-card .glance-oled[aria-checked="true"] .glance-switch {
+  background: var(--glance-accent);
+}
+
+.today-glance-card .glance-oled[aria-checked="true"] .glance-switch::after {
+  transform: translateX(0.85rem);
+}
+
+.today-glance-card .glance-widget {
+  gap: 0.32rem;
+}
+
+.today-glance-card .glance-widget .glance-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.today-glance-card .glance-widget[data-status="synced"] {
+  color: var(--glance-accent);
+  background: var(--glance-soft);
+}
+
+.today-glance-card .glance-widget[data-status="retry"] {
+  color: var(--glance-warning);
+  background: var(--glance-warning-bg);
+}
+
+.today-glance-card .glance-widget[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.76;
+}
+
+.today-glance-card .glance-notice:not(:empty) {
+  margin-top: 0.7rem;
+  padding: 0.65rem 0.8rem;
+  border-inline-start: 3px solid var(--glance-accent);
+  border-radius: 0.2rem 0.65rem 0.65rem 0.2rem;
+  background: var(--glance-soft);
+  color: var(--glance-text);
+  font-size: 0.83rem;
+  line-height: 1.6;
+}
+
+.today-glance-card .glance-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.7rem;
+  margin-block: 0.8rem 1rem;
+}
+
+.today-glance-card .glance-heading h2 {
+  flex: 1 1 10rem;
+  font-size: clamp(1.12rem, 2.4vw, 1.5rem);
+  font-weight: 750;
+  line-height: 1.4;
+  letter-spacing: 0.015em;
+  text-wrap: pretty;
+}
+
+.today-glance-card .glance-stamps {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  margin-inline-start: auto;
+  padding: 0.3rem 0.58rem;
+  border: 1px dashed var(--border-dashed, var(--glance-line));
+  border-radius: 0.55rem;
+  background: var(--glance-soft);
+  color: var(--glance-accent);
+  font-size: 0.78rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-glance-card .glance-stamps .glance-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.today-glance-card .glance-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.95rem;
+}
+
+.today-glance-card .glance-stop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(0.8rem, 2.3vw, 1.2rem);
+  border: 1px solid var(--glance-line);
+  border-radius: 1rem;
+  background: var(--bg-tint, #eaf1f9);
+  color: var(--glance-text);
+}
+
+.today-glance-card .glance-stop-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--glance-accent);
+  font-size: 0.83rem;
+  font-weight: 700;
+}
+
+.today-glance-card .glance-stop-label,
+.today-glance-card .glance-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.today-glance-card .glance-stop-label {
+  flex: 0 0 auto;
+  letter-spacing: 0.06em;
+}
+
+.today-glance-card .glance-track {
+  flex: 1 1 1.5rem;
+  height: 0;
+  border-top: 1px dashed var(--border-dashed, var(--glance-line));
+}
+
+.today-glance-card .glance-time {
+  max-width: 70%;
+  color: var(--glance-quiet);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-glance-card .glance-time .glance-icon {
+  width: 0.97rem;
+  height: 0.97rem;
+}
+
+.today-glance-card .glance-destination {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  gap: 0.2rem;
+  min-height: 4.9rem;
+  padding-block: 0.75rem 0.95rem;
+}
+
+.today-glance-card .glance-destination h3 {
+  position: relative;
+  font-size: 1.38rem;
+  font-size: clamp(1.28rem, 4.5cqi, 1.8rem);
+  font-weight: 760;
+  line-height: 1.35;
+  letter-spacing: 0.015em;
+  text-wrap: pretty;
+}
+
+.today-glance-card .glance-ja {
+  position: relative;
+  color: var(--glance-quiet);
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP",
+    "Microsoft YaHei", sans-serif;
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.035em;
+}
+
+.today-glance-card .glance-scenery {
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: 0;
+  inset-block-end: 0.5rem;
+  display: block;
+  width: min(46%, 10.5rem);
+  height: auto;
+  max-height: 100%;
+  color: var(--glance-accent);
+  opacity: 0.14;
+  pointer-events: none;
+  user-select: none;
+}
+
+.today-glance-card .glance-directions {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: stretch;
+  gap: 0.55rem;
+  margin-top: auto;
+}
+
+.today-glance-card .glance-directions a {
+  width: 100%;
+  padding-inline: 0.45rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.today-glance-card .glance-uber {
+  background: var(--glance-action);
+  color: var(--glance-action-ink);
+}
+
+.today-glance-card .glance-maps {
+  background: var(--glance-paper);
+  border-color: var(--glance-line);
+  color: var(--glance-accent);
+}
+
+html[data-oled="true"]:is(
+  [data-theme="winter-night"],
+  [data-theme="summer-night"]
+) .today-glance-card .glance-uber {
+  border-color: rgba(166, 213, 245, 0.24);
+}
+
+.today-glance-card .glance-no-route {
+  margin-top: auto;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.65rem;
+  background: var(--glance-paper);
+  color: var(--glance-quiet);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.today-glance-card .glance-quick {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  padding-inline: 0.35rem;
+  color: var(--glance-accent);
+  font-size: 0.85rem;
+  text-align: start;
+}
+
+.today-glance-card .glance-quick .glance-icon:last-child {
+  margin-inline-start: auto;
+  width: 1rem;
+  height: 1rem;
+}
+
+.today-glance-card .glance-information {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.today-glance-card .glance-detail {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.7rem;
+}
+
+.today-glance-card .glance-detail + .glance-detail {
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--border-dashed, var(--glance-line));
+}
+
+.today-glance-card .glance-sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.75rem;
+  background: var(--glance-soft);
+  color: var(--glance-accent);
+}
+
+.today-glance-card .glance-sign .glance-icon {
+  width: 1.22rem;
+  height: 1.22rem;
+}
+
+.today-glance-card .glance-detail-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+}
+
+.today-glance-card .glance-detail h3 {
+  color: var(--glance-quiet);
+  font-size: 0.81rem;
+  font-weight: 650;
+  line-height: 1.5;
+  letter-spacing: 0.045em;
+}
+
+.today-glance-card .glance-hotel-name {
+  margin-top: 0.2rem;
+  color: var(--glance-text);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.today-glance-card .glance-onsen {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--glance-gold-line);
+  border-radius: 999px;
+  background: var(--glance-gold-bg);
+  color: var(--glance-gold);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.today-glance-card .glance-alert .glance-sign {
+  background: var(--glance-warning-bg);
+  color: var(--glance-warning);
+}
+
+.today-glance-card .glance-alert h3 {
+  color: var(--glance-warning);
+}
+
+.today-glance-card .glance-warning-text {
+  margin-top: 0.2rem;
+  color: var(--glance-quiet);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.today-glance-card .glance-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: auto;
+}
+
+.today-glance-card .glance-links button {
+  width: 100%;
+  padding-inline: 0.45rem;
+  border-color: var(--glance-line);
+  background: var(--glance-paper);
+  color: var(--glance-accent);
+  font-size: 0.84rem;
+}
+
+@container today-glance (max-width: 21rem) {
+  .today-glance-card .glance-today {
+    flex-basis: 100%;
+    font-size: 0.73rem;
+  }
+
+  .today-glance-card .glance-day strong {
+    font-size: 0.94rem;
+  }
+
+  .today-glance-card .glance-directions a,
+  .today-glance-card .glance-links button {
+    gap: 0.28rem;
+    font-size: 0.79rem;
+  }
+}
+
+@container today-glance (max-width: 17.5rem) {
+  .today-glance-card .glance-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .today-glance-card .glance-pager {
+    width: 100%;
+  }
+
+  .today-glance-card .glance-calendar {
+    justify-items: center;
+  }
+
+  .today-glance-card .glance-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .today-glance-card .glance-today {
+    flex-basis: auto;
+  }
+
+  .today-glance-card .glance-directions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .today-glance-card .glance-detail {
+    grid-template-columns: 1.9rem minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .today-glance-card .glance-sign {
+    width: 1.9rem;
+    height: 1.9rem;
+  }
+}
+
+@container today-glance (min-width: 32rem) {
+  .today-glance-card .glance-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1rem;
+  }
+
+  .today-glance-card .glance-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .today-glance-card .glance-oled,
+  .today-glance-card .glance-widget {
+    min-width: 7.5rem;
+    padding-inline: 0.7rem;
+    font-size: 0.8rem;
+  }
+
+  .today-glance-card .glance-heading {
+    margin-block: 0.95rem 1.1rem;
+  }
+
+  .today-glance-card .glance-heading h2 {
+    font-size: 1.4rem;
+  }
+}
+
+@container today-glance (min-width: 40rem) {
+  .today-glance-card .glance-grid {
+    grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .today-glance-card .glance-information {
+    gap: 1rem;
+    padding-block: 0.2rem;
+  }
+
+  .today-glance-card .glance-detail + .glance-detail {
+    padding-top: 1rem;
+  }
+
+  .today-glance-card .glance-destination {
+    min-height: 6rem;
+  }
+
+  .today-glance-card .glance-directions a,
+  .today-glance-card .glance-links button {
+    font-size: 0.88rem;
+  }
+}
+
+@container today-glance (min-width: 47rem) {
+  .today-glance-card .glance-calendar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .today-glance-card .glance-pager {
+    flex: 0 0 15rem;
+  }
+
+  .today-glance-card .glance-meta {
+    padding-inline-start: 1rem;
+    border-inline-start: 1px solid var(--glance-line);
+    font-size: 0.88rem;
+  }
+
+  .today-glance-card .glance-heading h2 {
+    font-size: 1.55rem;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .today-glance-card :is(button:enabled, a[href]):hover {
+    border-color: var(--glance-accent);
+  }
+
+  .today-glance-card .glance-step:enabled:hover,
+  .today-glance-card .glance-quick:hover,
+  .today-glance-card .glance-links button:hover,
+  .today-glance-card .glance-maps:hover {
+    background: var(--glance-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-glance-card :is(button, a),
+  .today-glance-card .glance-switch,
+  .today-glance-card .glance-switch::after {
+    transition: none;
+  }
+
+  .today-glance-card :is(button:enabled, a[href]):active {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .today-glance-card :is(button, a),
+  .today-glance-card .glance-switch,
+  .today-glance-card .glance-onsen {
+    border: 1px solid ButtonText;
+  }
+
+  .today-glance-card .glance-switch::after {
+    background: ButtonText;
+  }
+
+  .today-glance-card .glance-oled[aria-checked="true"] .glance-switch {
+    background: Highlight;
+  }
+
+  .today-glance-card .glance-oled[aria-checked="true"] .glance-switch::after {
+    background: HighlightText;
+  }
+
+  .today-glance-card .glance-scenery {
+    display: none;
+  }
+}

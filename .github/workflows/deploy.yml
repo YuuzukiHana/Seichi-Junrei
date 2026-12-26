@@ -1,0 +1,63 @@
+name: Deploy Seichi-Junrei to GitHub Pages
+
+on:
+  push:
+    branches: ['main', 'master']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify Offline Sticker Assets (Option A) Before Tests
+        run: |
+          if [ ! -d "public/stickers/full" ] || [ ! -d "public/stickers/thumb" ]; then
+            echo "::error::Missing public/stickers/{full,thumb} WebP assets in repository."
+            exit 1
+          fi
+          FULL_COUNT=$(ls -1 public/stickers/full/*.webp 2>/dev/null | wc -l)
+          THUMB_COUNT=$(ls -1 public/stickers/thumb/*.webp 2>/dev/null | wc -l)
+          echo "Verified Option A sticker assets before tests: full=$FULL_COUNT, thumb=$THUMB_COUNT"
+          if [ "$FULL_COUNT" -lt 1500 ] || [ "$FULL_COUNT" -ne "$THUMB_COUNT" ]; then
+            echo "::error::Sticker full/thumb WebP count mismatch (full=$FULL_COUNT, thumb=$THUMB_COUNT)."
+            exit 1
+          fi
+      - name: Typecheck & Data Validation
+        run: npm run typecheck && npm run validate:data
+      - name: Full Unit Test Suite (No Skipped Assertions)
+        run: npm test
+      - name: Build Production Bundle
+        run: npm run build
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

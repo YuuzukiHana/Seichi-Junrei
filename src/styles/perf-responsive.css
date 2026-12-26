@@ -1,0 +1,831 @@
+/*
+ * Seichi-Junrei
+ * 全站渲染性能与响应式适配层
+ *
+ * 在 global.css 之后导入一次。
+ * 保留现有主题变量、和纸纹理、地图配色、动画内容与车票轮廓。
+ * 布局标记只放在承担相应布局职责的元素上。
+ * data-perf-item 只用于可以独立布局、独立绘制的卡片内层。
+ */
+
+:root {
+  --sj-perf-gutter: 20px;
+  --sj-perf-gap: 16px;
+  --sj-perf-bar-gap: 12px;
+  --sj-perf-content-limit: 1376px;
+  --sj-perf-work-cols: 1;
+  --sj-perf-poi-cols: 1;
+  --sj-perf-day-cols: 1;
+  --sj-perf-extra-cols: 1;
+  --sj-perf-work-height: 20rem;
+  --sj-perf-poi-height: 16rem;
+  --sj-perf-day-height: 26rem;
+  --sj-perf-extra-height: 13rem;
+}
+
+/* 手机宽度与卡片高度估计 */
+
+@media (max-width: 430px) {
+  :root {
+    --sj-perf-gutter: 20px;
+    --sj-perf-gap: 16px;
+    --sj-perf-bar-gap: 8px;
+    --sj-perf-work-height: 22rem;
+    --sj-perf-poi-height: 18rem;
+    --sj-perf-day-height: 32rem;
+    --sj-perf-extra-height: 15rem;
+  }
+}
+
+@media (max-width: 390px) {
+  :root {
+    --sj-perf-gutter: 16px;
+    --sj-perf-gap: 14px;
+    --sj-perf-bar-gap: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  :root {
+    --sj-perf-gutter: 12px;
+    --sj-perf-gap: 12px;
+    --sj-perf-bar-gap: 6px;
+  }
+}
+
+/* 平板、横屏手机与桌面宽度 */
+
+@media (min-width: 600px) {
+  :root {
+    --sj-perf-work-cols: 2;
+    --sj-perf-poi-cols: 2;
+    --sj-perf-extra-cols: 2;
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --sj-perf-work-cols: 3;
+    --sj-perf-poi-cols: 2;
+    --sj-perf-day-cols: 2;
+    --sj-perf-extra-cols: 3;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --sj-perf-gutter: 24px;
+    --sj-perf-work-cols: 3;
+    --sj-perf-poi-cols: 3;
+    --sj-perf-day-cols: 2;
+    --sj-perf-extra-cols: 4;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --sj-perf-gutter: 24px;
+    --sj-perf-gap: 16px;
+    --sj-perf-work-cols: 4;
+    --sj-perf-poi-cols: 4;
+    --sj-perf-day-cols: 3;
+    --sj-perf-extra-cols: 4;
+  }
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --sj-perf-gutter: 32px;
+    --sj-perf-gap: 20px;
+    --sj-perf-bar-gap: 16px;
+    --sj-perf-content-limit: clamp(1376px, 87.5vw, 1920px);
+    --sj-perf-work-cols: 5;
+    --sj-perf-poi-cols: 4;
+    --sj-perf-day-cols: 3;
+    --sj-perf-extra-cols: 5;
+  }
+}
+
+@media (min-width: 1920px) {
+  :root {
+    --sj-perf-gutter: 48px;
+    --sj-perf-gap: 24px;
+    --sj-perf-bar-gap: 20px;
+    --sj-perf-content-limit: clamp(1680px, calc(960px + 37.5vw), 1920px);
+    --sj-perf-work-cols: 6;
+    --sj-perf-poi-cols: 5;
+    --sj-perf-day-cols: 4;
+    --sj-perf-extra-cols: 6;
+  }
+}
+
+@media (min-width: 2560px) {
+  :root {
+    --sj-perf-gutter: 64px;
+    --sj-perf-content-limit: 1920px;
+    --sj-perf-work-cols: 7;
+    --sj-perf-poi-cols: 6;
+    --sj-perf-day-cols: 4;
+    --sj-perf-extra-cols: 7;
+  }
+}
+
+/* 页面内容容器与安全区域 */
+
+:where(#root) {
+  min-width: 0;
+}
+
+[data-perf-shell],
+.perf-shell {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: calc(
+    var(--sj-perf-content-limit) +
+    var(--sj-perf-gutter) +
+    var(--sj-perf-gutter)
+  );
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: var(--sj-perf-gutter);
+  padding-right: var(--sj-perf-gutter);
+  padding-left: max(
+    var(--sj-perf-gutter),
+    env(safe-area-inset-left, 0px)
+  );
+  padding-right: max(
+    var(--sj-perf-gutter),
+    env(safe-area-inset-right, 0px)
+  );
+}
+
+[data-perf-safe~="top"] {
+  padding-top: max(
+    var(--sj-perf-safe-top, 0px),
+    env(safe-area-inset-top, 0px)
+  );
+}
+
+[data-perf-safe~="bottom"] {
+  padding-bottom: max(
+    var(--sj-perf-safe-bottom, 0px),
+    env(safe-area-inset-bottom, 0px)
+  );
+}
+
+/*
+ * 栅格的列数为上限。
+ * 局部容器宽度不足时自动减少列数，抽屉内的卡片仍可独立收缩。
+ */
+
+[data-perf-grid="work"] {
+  --sj-perf-columns: var(--sj-perf-work-cols);
+  --sj-perf-track-floor: 15rem;
+}
+
+[data-perf-grid="poi"] {
+  --sj-perf-columns: var(--sj-perf-poi-cols);
+  --sj-perf-track-floor: 17rem;
+}
+
+[data-perf-grid="day"] {
+  --sj-perf-columns: var(--sj-perf-day-cols);
+  --sj-perf-track-floor: 22rem;
+}
+
+[data-perf-grid="extra"] {
+  --sj-perf-columns: var(--sj-perf-extra-cols);
+  --sj-perf-track-floor: 14rem;
+}
+
+:where([data-perf-grid]:not([hidden])) {
+  display: grid;
+}
+
+[data-perf-grid] {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  gap: var(--sj-perf-grid-gap, var(--sj-perf-gap));
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@supports (grid-template-columns: repeat(auto-fill, minmax(min(100%, max(10rem, 20%)), 1fr))) {
+  [data-perf-grid] {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(
+        min(
+          100%,
+          max(
+            var(--sj-perf-track-floor, 15rem),
+            calc(
+              (100% + var(--sj-perf-grid-gap, var(--sj-perf-gap))) /
+              var(--sj-perf-columns, 1) -
+              var(--sj-perf-grid-gap, var(--sj-perf-gap))
+            )
+          )
+        ),
+        1fr
+      )
+    );
+  }
+}
+
+:where(
+  [data-perf-grid] > *,
+  [data-perf-item],
+  [data-perf-shrink],
+  .perf-card-body
+) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 长地名、日文标题、价格与链接 */
+
+:where(
+  [data-perf-grid],
+  [data-perf-item],
+  .perf-card-body,
+  [data-perf-scroll]
+) :where(
+  h2,
+  h3,
+  h4,
+  p,
+  dd,
+  a[href],
+  [lang|="ja"],
+  [data-perf-title],
+  [data-perf-price],
+  [data-perf-url]
+):not(:where(
+  .vertical-jp,
+  .vertical-jp *,
+  .truncate,
+  .whitespace-nowrap,
+  pre,
+  pre *,
+  code
+)) {
+  min-width: 0;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+[data-perf-wrap]:not(:where(.vertical-jp, pre, code)) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+[data-perf-media] {
+  max-width: 100%;
+  height: auto;
+}
+
+/*
+ * 屏外卡片渲染。
+ * 卡片外框、外溢装饰、粘性标题、焦点环和浮层保留在包含边界之外。
+ * data-perf-live 可在拖拽、导出、展开及精确测量期间临时解除包含。
+ */
+
+@media screen {
+  @supports (content-visibility: auto) and (contain-intrinsic-size: none auto 1px) {
+    :where(
+      [data-perf-item="work"],
+      .work-card > .perf-card-body
+    ) {
+      --sj-perf-estimated-height: var(--sj-perf-work-height);
+    }
+
+    :where(
+      [data-perf-item="poi"],
+      .poi-card > .perf-card-body
+    ) {
+      --sj-perf-estimated-height: var(--sj-perf-poi-height);
+    }
+
+    :where(
+      [data-perf-item="day"],
+      .day-card > .perf-card-body
+    ) {
+      --sj-perf-estimated-height: var(--sj-perf-day-height);
+    }
+
+    :where(
+      [data-perf-item="extra"],
+      .extra-card > .perf-card-body
+    ) {
+      --sj-perf-estimated-height: var(--sj-perf-extra-height);
+    }
+
+    :where(
+      [data-perf-item="work"],
+      [data-perf-item="poi"],
+      [data-perf-item="day"],
+      [data-perf-item="extra"],
+      .work-card > .perf-card-body,
+      .poi-card > .perf-card-body,
+      .day-card > .perf-card-body,
+      .extra-card > .perf-card-body
+    ):not(:where(
+      :focus-within,
+      :target,
+      [hidden],
+      [data-perf-live],
+      [data-perf-live] *,
+      [aria-expanded="true"],
+      [aria-expanded="true"] > .perf-card-body,
+      [data-state="open"],
+      [draggable="true"],
+      [data-dragging="true"],
+      [data-dragging="true"] *,
+      [role="dialog"],
+      [role="alertdialog"],
+      [popover],
+      dialog,
+      .sticky,
+      .fixed,
+      .vertical-jp,
+      .kippu-card,
+      .kippu-notch-left,
+      .kippu-notch-right,
+      .scm-board,
+      .scm-board *,
+      .leaflet-container,
+      .leaflet-container *
+    )) {
+      content-visibility: auto;
+      contain: layout style paint;
+      contain-intrinsic-size:
+        none
+        auto
+        var(
+          --sj-perf-item-height,
+          var(--sj-perf-estimated-height, 16rem)
+        );
+    }
+  }
+}
+
+/* 顶栏与工具组 */
+
+:where(
+  [data-perf-topbar]:not([hidden]),
+  [data-perf-nav]:not([hidden]),
+  [data-perf-actions]:not([hidden])
+) {
+  display: flex;
+  align-items: center;
+}
+
+[data-perf-topbar] {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  gap: var(--sj-perf-bar-gap);
+  flex-wrap: nowrap;
+}
+
+[data-perf-topbar] > :where(
+  [data-perf-brand],
+  [data-perf-tools],
+  [data-perf-actions]
+) {
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+
+[data-perf-nav] {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: var(--sj-perf-bar-gap);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 8px;
+  padding-block: 4px;
+}
+
+[data-perf-nav] > :where(
+  a[href],
+  button,
+  [role="button"],
+  [role="tab"]
+) {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+[data-perf-actions] {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: var(--sj-perf-action-gap, 8px);
+}
+
+@media (min-width: 1024px) and (max-width: 1280px) {
+  [data-perf-topbar] {
+    --sj-perf-bar-gap: 8px;
+    --sj-perf-action-gap: 6px;
+  }
+
+  [data-perf-topbar] > [data-perf-nav] {
+    gap: 6px;
+  }
+
+  [data-perf-topbar] > [data-perf-nav] > :where(
+    a[href],
+    button,
+    [role="tab"]
+  ) {
+    padding-inline: clamp(6px, 0.625vw, 8px);
+  }
+
+  [data-perf-topbar] > [data-perf-actions] {
+    flex-wrap: nowrap;
+  }
+
+  [data-perf-topbar] > [data-perf-brand] {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1023px) {
+  [data-perf-topbar] {
+    flex-wrap: wrap;
+  }
+
+  [data-perf-topbar] > [data-perf-nav] {
+    flex-basis: 100%;
+  }
+}
+
+/* 触控与手势边界 */
+
+:where(
+  button,
+  a[href],
+  summary,
+  [role="button"],
+  [role="tab"],
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"]
+):not(:where(
+  [draggable="true"],
+  [data-drag-handle],
+  [data-dnd-handle],
+  [data-perf-gesture],
+  [data-perf-gesture] *,
+  .leaflet-marker-icon,
+  .leaflet-interactive
+)) {
+  touch-action: manipulation;
+}
+
+:where(
+  [data-perf-hit],
+  [data-perf-nav] > a[href],
+  [data-perf-actions] > a[href]
+):not(:where([hidden])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-perf-hit],
+[data-perf-nav] > :where(button, a[href], [role="button"], [role="tab"]),
+[data-perf-actions] > :where(button, a[href], [role="button"]) {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (any-pointer: coarse), (max-width: 767px) {
+  :where(
+    button,
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"],
+    [role="button"],
+    [role="tab"]
+  ):not(:where(
+    [hidden],
+    [draggable="true"],
+    [data-drag-handle],
+    [data-dnd-handle],
+    [data-perf-gesture],
+    [data-perf-gesture] *,
+    .leaflet-container *,
+    .leaflet-marker-icon,
+    .leaflet-interactive
+  )) {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  [data-perf-actions] > :where(button, a[href], [role="button"]) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  [data-perf-form] :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea
+  ) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  [data-perf-form] :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
+    select
+  ) {
+    min-height: 44px;
+  }
+}
+
+/* 弹窗、抽屉与独立滚动面板 */
+
+:where(
+  dialog,
+  [role="dialog"][aria-modal="true"],
+  [role="alertdialog"][aria-modal="true"],
+  [data-perf-scroll],
+  .modal-scroll,
+  .modal-body,
+  .drawer-scroll,
+  .drawer-body,
+  .scm-card-scroll
+) {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+:where(
+  dialog,
+  [role="dialog"],
+  [role="alertdialog"],
+  [aria-modal="true"]
+) :where(
+  .overflow-y-auto,
+  .overflow-auto,
+  .overflow-y-scroll,
+  [data-scroll-area],
+  [data-perf-scroll]
+) {
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-perf-scroll] {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-perf-viewport] {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: calc(100vh - 24px);
+  max-height: calc(
+    100vh -
+    max(12px, env(safe-area-inset-top, 0px)) -
+    max(12px, env(safe-area-inset-bottom, 0px))
+  );
+}
+
+@supports (height: 100dvh) {
+  [data-perf-viewport] {
+    max-height: calc(
+      100dvh -
+      max(12px, env(safe-area-inset-top, 0px)) -
+      max(12px, env(safe-area-inset-bottom, 0px))
+    );
+  }
+}
+
+/*
+ * Leaflet 专用适配。
+ * 保留瓦片、图标锚点、地图缩放变换、拖拽和双指手势。
+ * 选择器针对 SeichiMap 的组件内样式保持足够的优先级。
+ */
+
+.scm-board > :where(.scm-filters, .scm-player) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.scm-board .scm-card .scm-location > span,
+.scm-board .scm-card .scm-work-tag,
+.scm-board .scm-card .scm-warning,
+.scm-board .scm-empty > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+.scm-board .scm-card .scm-card-actions > :where(button, a) {
+  overflow-wrap: anywhere;
+}
+
+.scm-board .scm-card .scm-card-actions > :where(button, a) > svg {
+  flex: 0 0 auto;
+}
+
+.scm-board .scm-surface .scm-card-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (any-pointer: coarse), (max-width: 767px) {
+  .scm-board .scm-surface .scm-card .scm-card-actions > :is(button, a[href]) {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .scm-board .scm-stage .scm-empty button {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  .scm-board .scm-surface .leaflet-control-zoom.leaflet-bar a {
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    line-height: 44px;
+    touch-action: manipulation;
+  }
+
+  .scm-board .scm-stage .scm-surface .scm-popup a.leaflet-popup-close-button,
+  .scm-board .scm-stage .scm-surface .scm-popup a.leaflet-popup-close-button:hover {
+    box-sizing: border-box;
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 9px;
+    background-clip: content-box;
+    touch-action: manipulation;
+  }
+
+  .scm-board .scm-surface .scm-card .scm-location {
+    padding-right: 30px;
+  }
+
+  .scm-board .scm-surface .scm-card h3 {
+    margin-right: 30px;
+  }
+
+  /*
+   * 两排操作按钮需要至少 94px。
+   * 矮地图中保留正文可读高度，超出的内容由弹卡自身承接滚动。
+   */
+  .scm-board .scm-surface .scm-popup .scm-card {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .scm-board .scm-surface .scm-popup .scm-card-scroll {
+    min-height: 44px;
+    overscroll-behavior-y: auto;
+    scroll-padding-top: 32px;
+  }
+}
+
+@media (max-width: 430px) {
+  .scm-board .scm-stage .scm-legend > span {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .scm-board .scm-stage .scm-empty {
+    max-width: calc(100% - 24px);
+  }
+
+  .scm-board .scm-surface .scm-card .scm-japanese,
+  .scm-board .scm-surface .scm-card .scm-shot,
+  .scm-board .scm-surface .scm-card .scm-time {
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+}
+
+@media (max-width: 360px) {
+  .scm-board .scm-stage .scm-empty {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .scm-board .scm-surface .scm-card .scm-card-actions {
+    column-gap: 4px;
+  }
+
+  .scm-board .scm-surface .scm-card .scm-card-actions > :is(button, a[href]) {
+    column-gap: 3px;
+    padding-inline: 3px;
+  }
+}
+
+@media (max-height: 600px) and (any-pointer: coarse),
+       (max-height: 600px) and (max-width: 767px) {
+  .scm-board[data-compact="true"] .scm-surface .scm-popup .scm-card-scroll {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+}
+
+/*
+ * 减少动态效果。
+ * CSS 动画与过渡立即停止，保留布局变换、地图定位和内容本身。
+ * Canvas、Framer Motion 与地图播放时钟由各自的运行逻辑同步处理。
+ */
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  :root::before,
+  :root::after,
+  :root *,
+  :root *::before,
+  :root *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .scm-board .scm-marker-pulse {
+    display: none;
+  }
+}
+
+html[data-reduced-motion="true"],
+html[data-reduced-motion="true"]::before,
+html[data-reduced-motion="true"]::after,
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after,
+body[data-reduced-motion="true"],
+body[data-reduced-motion="true"]::before,
+body[data-reduced-motion="true"]::after,
+body[data-reduced-motion="true"] *,
+body[data-reduced-motion="true"] *::before,
+body[data-reduced-motion="true"] *::after,
+#root[data-reduced-motion="true"],
+#root[data-reduced-motion="true"]::before,
+#root[data-reduced-motion="true"]::after,
+#root[data-reduced-motion="true"] *,
+#root[data-reduced-motion="true"] *::before,
+#root[data-reduced-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-reduced-motion="true"] dialog::backdrop,
+body[data-reduced-motion="true"] dialog::backdrop,
+#root[data-reduced-motion="true"] dialog::backdrop {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-reduced-motion="true"] .scm-board .scm-marker-pulse,
+body[data-reduced-motion="true"] .scm-board .scm-marker-pulse,
+#root[data-reduced-motion="true"] .scm-board .scm-marker-pulse {
+  display: none;
+}
