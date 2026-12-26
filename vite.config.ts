@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { Buffer } from 'node:buffer';
+import { webStickerPacks } from './scripts/web-sticker-packs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -9,7 +9,6 @@ const projectRoot = fs.realpathSync(__dirname);
 const isAndroidTarget = process.env.VITE_APP_TARGET === 'android';
 
 const WEB_BASE = '/Seichi-Junrei/';
-const INITIAL_ASSETS = new Map<string, number>();
 
 // Keep the signed update channel out of Android's own input and the PWA
 // precache. A public web build only serves the manifest and numbered parts.
@@ -30,81 +29,6 @@ const publishChannel: Plugin = {
       const destination = path.join(options.dir, 'updates', name);
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.copyFileSync(file, destination);
-    }
-  },
-};
-
-interface ViteChunkMetadata {
-  importedCss?: Set<string>;
-  importedAssets?: Set<string>;
-}
-
-function normalizeAssetPath(value: string): string {
-  return value
-    .replace(/\\/g, '/')
-    .replace(/^(?:\.\/|\/)+/, '')
-    .replace(/^Seichi-Junrei\//, '');
-}
-
-/**
- * 从最终 Rollup 输出追踪 HTML 入口的静态依赖闭包。
- * App 和 store 的同步数据仍需随入口取得，动态入口由运行时缓存接管。
- */
-const collectInitialAssets: Plugin = {
-  name: 'seichi-collect-initial-assets',
-  apply: 'build',
-  enforce: 'post',
-
-  generateBundle(_options, bundle) {
-    INITIAL_ASSETS.clear();
-
-    const visited = new Set<string>();
-
-    function visit(fileName: string): void {
-      const key = normalizeAssetPath(fileName);
-      if (visited.has(key)) return;
-
-      visited.add(key);
-
-      const item = bundle[key];
-      if (!item) return;
-
-      if (item.type === 'asset') {
-        const size =
-          typeof item.source === 'string'
-            ? Buffer.byteLength(item.source, 'utf8')
-            : item.source.byteLength;
-
-        INITIAL_ASSETS.set(key, size);
-        return;
-      }
-
-      INITIAL_ASSETS.set(key, Buffer.byteLength(item.code, 'utf8'));
-
-      for (const dependency of item.imports) {
-        visit(dependency);
-      }
-
-      const metadata = (
-        item as typeof item & {
-          viteMetadata?: ViteChunkMetadata;
-        }
-      ).viteMetadata;
-
-      metadata?.importedCss?.forEach(visit);
-      metadata?.importedAssets?.forEach(visit);
-    }
-
-    for (const item of Object.values(bundle)) {
-      if (
-        item.type === 'chunk' &&
-        (item.isEntry ||
-          /^assets\/OutFrameStudioModal-[^/]+\.js$/i.test(
-            normalizeAssetPath(item.fileName),
-          ))
-      ) {
-        visit(item.fileName);
-      }
     }
   },
 };
@@ -167,7 +91,7 @@ function manualChunks(id: string): string | undefined {
     }
 
     if (/^@dnd-kit\//.test(dependency)) {
-      return 'vendor-dnd';
+      return isAndroidTarget ? 'vendor-dnd' : 'travel-web';
     }
 
     if (/^(?:qrcode|lz-string)(?:\/|$)/.test(dependency)) {
@@ -185,6 +109,12 @@ function manualChunks(id: string): string | undefined {
   if (sourceAt < 0) return undefined;
 
   const source = file.slice(sourceAt + 5);
+
+  // Keep every view and dialog in the already-loaded web app. A first click
+  // must work even if a browser blocks workers or has not claimed the tab yet.
+  if (!isAndroidTarget && (source === 'App.tsx' || source.startsWith('components/'))) {
+    return 'travel-web';
+  }
 
   if (/^data\/pois\/expansion-[^/]+(?:\/|$)/.test(source)) {
     return 'data-pois-expansions';
@@ -236,10 +166,10 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    webStickerPacks(projectRoot, isAndroidTarget),
     ...(!isAndroidTarget
       ? [
           publishChannel,
-          collectInitialAssets,
           VitePWA({
             registerType: 'autoUpdate',
             includeAssets: ['favicon.svg', 'pwa-icon.svg'],
@@ -269,64 +199,26 @@ export default defineConfig({
               cleanupOutdatedCaches: true,
               navigateFallback: 'index.html',
               navigateFallbackDenylist: [
-                /^\/Seichi-Junrei\/(?:assets|stickers)\//,
+                /^\/Seichi-Junrei\/(?:assets|stickers|updates|offline)\//,
               ],
+              // The whole app, including previously unvisited tools, the catalog
+              // and one real sticker per work. Extra packs are opt-in.
               globPatterns: [
-                // 图标和应用清单已由插件加入预缓存。
                 '{index.html,registerSW.js}',
-                'assets/index-*.{js,css}',
-                'assets/OutFrameStudioModal-*.js',
+                'assets/**/*.{js,mjs,css,wasm,json,svg,woff2,png}',
+                'stickers/manifest.json',
+                'offline/starter-*.bin',
               ],
-              globIgnores: [
-                '**/node_modules/**',
-                '**/stickers/**',
-                '**/*.map',
-                '**/*.br',
-                '**/*.gz',
-                '**/sw.js',
-                '**/workbox-*.js',
-              ],
+              dontCacheBustURLsMatching: /^(?:assets\/|offline\/starter-)/,
+              manifestTransforms: [async entries => ({
+                manifest: entries.map(entry => {
+                  const match = /^offline\/starter-([0-9a-f]{64})\.bin$/.exec(entry.url);
+                  if (!match) return entry;
+                  return { ...entry, integrity: 'sha256-' + Buffer.from(match[1], 'hex').toString('base64') };
+                }),
+                warnings: [],
+              })],
               maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
-
-              // 追加真实同步依赖，避免按文件名排除必需数据后离线白屏。
-              // Vite 输出的 assets 文件带内容哈希，可直接使用 URL 作为版本键。
-              manifestTransforms: [
-                async (entries) => {
-                  const manifest = entries.filter(({ url }) => {
-                    const key = normalizeAssetPath(url);
-
-                    return (
-                      !key.startsWith('assets/') ||
-                      INITIAL_ASSETS.has(key) ||
-                      /^assets\/index-[^/]+\.css$/i.test(key) ||
-                      /^assets\/OutFrameStudioModal-[^/]+\.js$/i.test(key)
-                    );
-                  });
-
-                  const included = new Set(
-                    manifest.map(({ url }) => normalizeAssetPath(url)),
-                  );
-
-                  for (const [url, size] of INITIAL_ASSETS) {
-                    if (included.has(url)) continue;
-                    if (!url.startsWith('assets/')) continue;
-
-                    manifest.push({
-                      url,
-                      size,
-                      revision: null,
-                    });
-
-                    included.add(url);
-                  }
-
-                  return {
-                    manifest,
-                    warnings: [],
-                  };
-                },
-              ],
-
               runtimeCaching: [
                 {
                   urlPattern:
@@ -340,21 +232,6 @@ export default defineConfig({
                     expiration: {
                       maxEntries: 3600,
                       maxAgeSeconds: 60 * 60 * 24 * 90,
-                    },
-                  },
-                },
-                {
-                  urlPattern:
-                    /\/Seichi-Junrei\/stickers\/manifest\.json(?:\?[^#]*)?$/i,
-                  handler: 'StaleWhileRevalidate',
-                  options: {
-                    cacheName: 'seichi-stickers-manifest-v1',
-                    cacheableResponse: {
-                      statuses: [200],
-                    },
-                    expiration: {
-                      maxEntries: 4,
-                      maxAgeSeconds: 60 * 60 * 24 * 30,
                     },
                   },
                 },

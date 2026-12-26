@@ -151,6 +151,7 @@ export class LazyChunkErrorBoundary extends React.Component<
     const offlineNow =
       typeof navigator !== 'undefined' && navigator.onLine === false;
 
+    const missing = this.state.isChunkLoadError;
     const card = (
       <section
         className="sj-offline-fallback-card"
@@ -160,20 +161,20 @@ export class LazyChunkErrorBoundary extends React.Component<
         data-testid="lazy-chunk-error-fallback"
       >
         <div className="sj-offline-fallback-card__badge">
-          {this.state.isChunkLoadError || offlineNow ? '离线未缓存模块' : '局部模块异常'}
+          {missing ? (offlineNow ? '已离线' : '资源加载失败') : '工具运行异常'}
         </div>
         <h2 className="sj-offline-fallback-card__title">
-          {this.state.isChunkLoadError || offlineNow
-            ? `「${moduleLabel}」尚未离线缓存`
-            : `「${moduleLabel}」暂时无法加载`}
+          「{moduleLabel}」暂时无法打开
         </h2>
         <p className="sj-offline-fallback-card__desc">
-          {this.state.isChunkLoadError || offlineNow
-            ? '当前网页处于断网状态，且该按需模块此前尚未在线访问过。你的主界面与本地旅行手账数据均完好保留；恢复网络后点击重试即可立即加载。'
-            : '单个扩展模块出现加载异常，已安全隔离，不影响主界面与本地存档。'}
+          {missing
+            ? offlineNow
+              ? '此设备暂时无法读取所需文件。联网后再试，并在首页检查离线包。'
+              : '文件加载失败，可能是网络波动或页面版本过旧。请先重试，仍无法打开时再刷新页面。'
+            : '此工具遇到错误，可以重试或先返回主界面。'}
         </p>
         <p className="sj-offline-fallback-card__note">
-          说明：网页版通过 Service Worker 对按需扩展模块和贴图执行访问后缓存；未来正式打包的 Android APK 将把全部模块与离线贴图全量内置于安装包内，实现首启零网可用。
+          返回主界面不会清除已保存的旅行手账。
         </p>
         <div className="sj-offline-fallback-card__actions">
           <button

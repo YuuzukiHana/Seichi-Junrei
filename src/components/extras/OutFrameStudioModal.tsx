@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { LibraryOffline } from '@/web/OfflinePanel';
+import { savedSticker, usableOffline, useOffline, webPacks } from '@/web/offline';
 import type { Season, Spot, WorkCatalogEntry } from '@/types/travel';
 import {
   loadStickerManifest,
@@ -1000,7 +1002,18 @@ function useStudioMedia(
     });
     triggerLightHaptic();
 
-    void cache.load(item, import.meta.env.BASE_URL).then(
+    const load = async () => {
+      const blob = webPacks ? await savedSticker(item, false) : undefined;
+      if (!blob) return cache.load(item, import.meta.env.BASE_URL);
+      const url = URL.createObjectURL(blob);
+      try {
+        return await cache.load(url);
+      } finally {
+        URL.revokeObjectURL(url);
+        cache.delete(url);
+      }
+    };
+    void load().then(
       (image) => {
         if (artRevision.current !== revision) return;
         setArtwork({ kind: 'catalog', item, image });
@@ -1009,7 +1022,9 @@ function useStudioMedia(
       () => {
         if (artRevision.current !== revision) return;
         setPending(null);
-        report('这张高清贴图暂时无法读取，请重试或选择其他贴图。', true);
+        report(webPacks && !navigator.onLine
+          ? '这张贴图尚未保存。请选用离线贴图，或导入本地图片。'
+          : '这张高清贴图暂时无法读取，请重试或选择其他贴图。', true);
       },
     );
   }, [cache, report]);
@@ -1260,7 +1275,7 @@ const StickerLibrary = React.memo(function StickerLibrary(
         {localTools}
         <div className="ofs-empty" role="alert">
           <strong>暂时无法打开贴图库</strong>
-          <p>可以先导入本地角色图。网页版首次加载贴图库需要联网。</p>
+          <p>可先使用本地图片。联网后请重新读取贴图库，并检查离线包状态。</p>
           <button type="button" onClick={() => setAttempt((value) => value + 1)}>
             重新读取贴图库
           </button>
@@ -1292,6 +1307,32 @@ const StickerLibrary = React.memo(function StickerLibrary(
     </StickerBrowser>
   );
 });
+
+function StickerThumbnail({ item }: { item: StickerAssetItem }) {
+  const data = useOffline();
+  const [source, setSource] = React.useState<string>();
+  const local = webPacks && usableOffline(item);
+  React.useEffect(() => {
+    if (!local) return;
+    let active = true;
+    let url: string | undefined;
+    const fallback = resolveStickerAssetUrl(item.thumbPath, import.meta.env.BASE_URL);
+    void savedSticker(item, true).then(blob => {
+      if (!active) return;
+      if (blob) url = URL.createObjectURL(blob);
+      setSource(url ?? fallback);
+    }, () => { if (active) setSource(fallback); });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [item, local, data.online]);
+  const src = local ? source : resolveStickerAssetUrl(item.thumbPath, import.meta.env.BASE_URL);
+  return src ? (
+    <img key={src} src={src} alt="" width={120} height={120} loading="lazy" decoding="async"
+      draggable={false} onError={event => { event.currentTarget.hidden = true; }} />
+  ) : null;
+}
 
 interface StickerBrowserProps {
   manifest: StickerManifest;
@@ -1389,9 +1430,11 @@ function StickerBrowser({
   const keyword = query.trim();
   const searching = keyword.length > 0;
   const popular = workId === '' && !searching;
+  const offline = useOffline();
+  const localOnly = webPacks && !offline.online;
 
   const results = React.useMemo(() => {
-    return searchStickerItems(
+    const matches = searchStickerItems(
       popular ? catalog.hotItems : manifest.items,
       {
         query: keyword,
@@ -1400,7 +1443,8 @@ function StickerBrowser({
         pinnedWorkIds: popular ? [] : catalog.pinnedIds,
       },
     );
-  }, [catalog, manifest, popular, searching, workId, keyword, category]);
+    return localOnly ? matches.filter(usableOffline) : matches;
+  }, [catalog, manifest, popular, searching, workId, keyword, category, localOnly, offline]);
 
   const pageCount = Math.max(1, Math.ceil(results.length / STICKER_PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
@@ -1525,6 +1569,7 @@ function StickerBrowser({
       </div>
 
       {children}
+      {webPacks && <LibraryOffline />}
 
       {showFallback && (
         <p className="ofs-notice" role="status">
@@ -1648,18 +1693,7 @@ function StickerBrowser({
                 onClick={() => onChoose(item)}
               >
                 <span className="ofs-thumb">
-                  <img
-                    src={resolveStickerAssetUrl(item.thumbPath, import.meta.env.BASE_URL)}
-                    alt=""
-                    width={120}
-                    height={120}
-                    loading="lazy"
-                    decoding="async"
-                    draggable={false}
-                    onError={(event) => {
-                      event.currentTarget.hidden = true;
-                    }}
-                  />
+                  <StickerThumbnail item={item} />
                   {item.id === selectedId && (
                     <span className="ofs-selected-mark" aria-hidden="true">✓</span>
                   )}
@@ -1676,8 +1710,8 @@ function StickerBrowser({
         </div>
       ) : (
         <div className="ofs-empty">
-          <strong>没有找到匹配的贴图</strong>
-          <p>试试番剧简称、日文原名或角色名，也可以清除分类筛选。</p>
+          <strong>{localOnly ? '当前条件下没有可用的离线贴图' : '没有找到匹配的贴图'}</strong>
+          <p>{localOnly ? '可导入本地图片，或联网后下载完整贴图库。' : '试试番剧简称、日文原名或角色名，也可以清除分类筛选。'}</p>
           <button type="button" onClick={() => chooseWork('all')}>
             查看全部贴图
           </button>

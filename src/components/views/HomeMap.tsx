@@ -29,6 +29,7 @@ import {
   tripRangeLabel,
 } from '@/utils/tripDates';
 import '@/styles/home-map.css';
+import { HomeOffline } from '@/web/OfflinePanel';
 
 export interface HomeMapHandle {
   focusSpot: (spot: Spot) => void;
@@ -171,9 +172,12 @@ export const HomeMap = React.forwardRef<HomeMapHandle, HomeMapProps>(function Ho
           <span>点选地图标记，查看取景地、导航或制作出框画。</span>
         </div>
         <div className="hm-actions">
-          <button type="button" onClick={() => setSheet('help')} className="hm-guide">
-            <CircleHelp size={16} aria-hidden="true" />使用指南
-          </button>
+          <div className="hm-quick-tools">
+            {import.meta.env.VITE_APP_TARGET !== 'android' && <HomeOffline />}
+            <button type="button" onClick={() => setSheet('help')} className="hm-guide">
+              <CircleHelp size={16} aria-hidden="true" />使用指南
+            </button>
+          </div>
           <button type="button" className="hm-search" onClick={onSearch} aria-label="搜索地点、作品或行程">
             <Search size={18} aria-hidden="true" /><span>搜索地点、作品或行程</span>
             <kbd>{typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>

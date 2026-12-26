@@ -78,6 +78,42 @@ async function assertNoHorizontalOverflow(page: Page, label: string) {
 
 test.describe('Seichi-Junrei 可重复双端 UI 回归与性能基线（隔离 Service Worker）', () => {
   test.use({ serviceWorkers: 'block' });
+
+  test('服务工作线程不可用时，首页加载后断网仍能首次进入所有页面和 20 项工具', async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await stubExternalNetwork(page);
+    await page.goto('./', { waitUntil: 'networkidle' });
+    await dismissPreloaderIfVisible(page);
+    const failed: string[] = [];
+    page.on('pageerror', error => failed.push(error.message));
+    page.on('requestfailed', req => {
+      if (/\/assets\/.*\.(?:js|css)$/.test(req.url())) failed.push(req.url());
+    });
+    await context.setOffline(true);
+    for (const id of ['itinerary-studio','works-wall','suzuran-feature','collections','stamps-logistics','hero-atlas']) {
+      await page.locator('.sj-primary-nav button[data-view="' + id + '"]').click();
+      await expect(page.locator('.sj-lazy-fallback')).toHaveCount(0);
+      await expect(page.locator('main')).toContainText(/.{12}/);
+      await expect(page.locator('[data-testid="lazy-chunk-error-fallback"]')).toHaveCount(0);
+    }
+    const openTools = page.getByRole('button', { name: /百宝箱/ }).first();
+    await openTools.click();
+    const tools = page.locator('.sj-tool-card');
+    await expect(tools).toHaveCount(20);
+    for (let i = 0; i < 20; i++) {
+      if (!await page.locator('.sj-toolbox-sheet').isVisible()) await openTools.click();
+      await tools.nth(i).click();
+      const dialog = page.locator('dialog[open]:visible,[role="dialog"]:visible:not(.sj-toolbox-sheet)').first();
+      await expect(dialog).toBeVisible();
+      await expect(page.locator('[data-testid="lazy-chunk-error-fallback"]')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    }
+    expect(failed).toEqual([]);
+    await context.setOffline(false);
+  });
   test('开屏只有车窗风景，跳过直达首页地图，改期后跨年、刷新与两季独立', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await stubExternalNetwork(page);
@@ -92,7 +128,7 @@ test.describe('Seichi-Junrei 可重复双端 UI 回归与性能基线（隔离 S
     await page.getByRole('button', { name: '全部地点', exact: true }).click();
     await expect(page.locator('.hm-board')).toHaveAttribute('data-home-scope', 'all');
     await page.getByRole('button', { name: '当日路线', exact: true }).click();
-    await page.locator('.hm-guide').click();
+    await page.getByRole('button', { name: '使用指南', exact: true }).click();
     await page.getByRole('button', { name: /按自己的日期出发/ }).click();
     await page.locator('.hm-sheet input').fill('2031-12-31');
     await page.getByRole('button', { name: '应用出发日期' }).click();
@@ -411,11 +447,11 @@ test.describe('Seichi-Junrei 可重复双端 UI 回归与性能基线（隔离 S
     await expect(searchInput).toBeVisible({ timeout: 10000 });
     // 跨番搜索「花谱」命中真实贴图并加载缩略图
     await searchInput.fill('花谱');
-    await expect(dialog.locator('img[src*="stickers/thumb/"]').first()).toBeVisible({
+    await expect(dialog.locator('.ofs-sticker img').first()).toBeVisible({
       timeout: 10000,
     });
     // 点击第一张贴图加载高清原图到画布
-    await dialog.locator('img[src*="stickers/thumb/"]').first().click();
+    await dialog.locator('.ofs-sticker img').first().click();
 
     // 切换简单调色标签，调节亮度并验证一键重置调色可用
     await dialog.getByRole('tab', { name: /简单调色/ }).or(dialog.getByRole('button', { name: /简单调色/ })).first().click();
@@ -441,7 +477,7 @@ test.describe('Seichi-Junrei 可重复双端 UI 回归与性能基线（隔离 S
     await expect(dialog).toBeVisible({ timeout: 10000 });
     // 确认进入后仍可自由跨番搜索其他番剧贴图
     await searchInput.fill('高松灯');
-    await expect(dialog.locator('img[src*="stickers/thumb/"]').first()).toBeVisible({
+    await expect(dialog.locator('.ofs-sticker img').first()).toBeVisible({
       timeout: 10000,
     });
     await page.keyboard.press('Escape');
@@ -525,7 +561,7 @@ test.describe('真实 PWA Service Worker 缓存与 390×844 断网韧性验收',
     }
   });
 
-  test('390×844 真实 SW 首次断网：未访工坊点出框画不白屏，未缓存工具走局部错误边界可重试返回', async ({
+  test('390×844 首次访问后断网重开，工坊、贴图与未访问过的工具均可用', async ({
     page,
     context,
   }) => {
@@ -566,8 +602,8 @@ test.describe('真实 PWA Service Worker 缓存与 390×844 断网韧性验收',
     });
     expect(cacheStats.hasController).toBe(true);
     expect(cacheStats.precacheCount).toBeGreaterThan(5);
-    // 205 MiB 大图库绝不能挤占首屏安装预缓存
-    expect(cacheStats.precachedStickers).toBe(0);
+    // 预缓存包含清单。完整图库分包在用户选择后下载。
+    expect(cacheStats.precachedStickers).toBe(1);
 
     // 切断网络并刷新主页（此前从未点过任何工具！）
     await context.setOffline(true);
@@ -580,25 +616,73 @@ test.describe('真实 PWA Service Worker 缓存与 390×844 断网韧性验收',
     const outframeDialog = page.locator('dialog.ofs-modal');
     await expect(outframeDialog).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.sj-topbar')).toBeVisible();
+    await expect(outframeDialog.locator('.sj-pack')).toHaveAttribute('data-ready','true');
+    const sticker = outframeDialog.locator('.ofs-sticker').first();
+    await expect(outframeDialog.locator('.ofs-sticker')).not.toHaveCount(0);
+    await expect.poll(() => sticker.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await sticker.click();
+    await expect(sticker).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
     await expect(outframeDialog).toBeHidden({ timeout: 5000 });
-
-    // 2. 断网状态下打开从未访问过的未缓存百宝箱工具（如候车 60 题问答）：
-    // 必须被局部错误边界拦截，主界面绝不白屏，且支持返回与联网重试！
     await page.getByRole('button', { name: /百宝箱/ }).first().click();
     await page.getByRole('button', { name: /候车|问答/ }).first().click();
-
-    const fallback = page.locator('[data-testid="lazy-chunk-error-fallback"]');
-    await expect(fallback).toBeVisible({ timeout: 10000 });
-    await expect(fallback).toContainText('尚未离线缓存');
-    // 主界面顶栏仍完好无损
-    await expect(page.locator('.sj-topbar')).toBeVisible();
-
-    // 恢复网络后点击“重新尝试加载”，无需刷新整页即可成功打开该工具
+    await expect(page.getByRole('button', { name: '关闭巡礼问答' })).toBeVisible();
+    await expect(page.locator('[data-testid="lazy-chunk-error-fallback"]')).toHaveCount(0);
     await context.setOffline(false);
-    await fallback.locator('button[data-action="lazy-retry"]').click();
-    await expect(fallback).toBeHidden({ timeout: 10000 });
-    await expect(page.locator('.sj-topbar')).toBeVisible();
+  });
+
+  test('完整贴图包支持暂停、续传，关页断网重开可搜索、上图和导出', async ({ page, context }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubExternalNetwork(page);
+    await page.goto('./', { waitUntil: 'domcontentloaded' });
+    await dismissPreloaderIfVisible(page);
+    await page.locator('[data-action="open-offline"]').click();
+    const panel = page.locator('.sj-pack-dialog .sj-pack');
+    await expect(panel).toHaveAttribute('data-ready', 'true', { timeout: 25_000 });
+    const start = panel.locator('[data-action="save-offline"]');
+    await start.click();
+    await page.waitForFunction(() =>
+      Number(document.querySelector<HTMLProgressElement>('.sj-pack-dialog progress')?.value) > 5 * 1024 * 1024);
+    await start.click();
+    await expect(start).toContainText('继续下载');
+    const saved = await page.evaluate(async () => {
+      const cache = await caches.open('seichi-offline-sticker-packs-v1');
+      return (await cache.keys()).map(r => r.url);
+    });
+    expect(saved.length).toBeGreaterThan(0);
+    const fetched = new Set<string>();
+    page.on('request', request => fetched.add(request.url()));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await dismissPreloaderIfVisible(page);
+    await page.locator('[data-action="open-offline"]').click();
+    await expect(start).toContainText('继续下载');
+    await start.click();
+    await expect(panel).toHaveAttribute('data-complete', 'true', { timeout: 100_000 });
+    expect(saved.filter(url => fetched.has(url))).toEqual([]);
+    const address = page.url();
+    await page.close();
+    await context.setOffline(true);
+    const reopen = await context.newPage();
+    await reopen.setViewportSize({ width: 390, height: 844 });
+    await stubExternalNetwork(reopen);
+    await reopen.goto(address, { waitUntil: 'domcontentloaded' });
+    await dismissPreloaderIfVisible(reopen);
+    await reopen.locator('[data-action="open-outframe-standalone"]').click();
+    const studio = reopen.locator('dialog.ofs-modal');
+    await expect(studio.locator('.sj-pack')).toHaveAttribute('data-complete', 'true');
+    await studio.locator('input[type="search"]').fill('花谱');
+    const sticker = studio.locator('.ofs-sticker').first();
+    await expect.poll(() => sticker.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await sticker.click();
+    await expect(sticker).toHaveAttribute('aria-pressed', 'true');
+    const download = reopen.waitForEvent('download');
+    await studio.getByRole('button', { name: '导出 PNG' }).click();
+    const png = await download;
+    expect(png.suggestedFilename()).toMatch(/\.png$/i);
+    expect(await png.failure()).toBeNull();
+    await assertNoHorizontalOverflow(reopen, 'offline-studio-export');
+    await context.setOffline(false);
   });
 
   test('390×844 真实 SW 在线访问出框画并检索贴图后断网，重载仍可离线复用已缓存清单与缩略图', async ({
@@ -622,9 +706,12 @@ test.describe('真实 PWA Service Worker 缓存与 390×844 断网韧性验收',
     await expect(dialog).toBeVisible({ timeout: 10000 });
     const searchInput = dialog.locator('input[type="search"]');
     await searchInput.fill('花谱');
-    await expect(dialog.locator('img[src*="stickers/thumb/"]').first()).toBeVisible({
+    await expect(dialog.locator('.ofs-sticker img').first()).toBeVisible({
       timeout: 10000,
     });
+    const firstSticker = dialog.locator('.ofs-sticker').first();
+    await firstSticker.click();
+    await expect(firstSticker).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(400);
     await page.keyboard.press('Escape');
 
@@ -635,7 +722,7 @@ test.describe('真实 PWA Service Worker 缓存与 390×844 断网韧性验收',
     await page.locator('button[data-action="open-outframe-standalone"]').click();
     await expect(dialog).toBeVisible({ timeout: 10000 });
     await dialog.locator('input[type="search"]').fill('花谱');
-    await expect(dialog.locator('img[src*="stickers/thumb/"]').first()).toBeVisible({
+    await expect(dialog.locator('.ofs-sticker img').first()).toBeVisible({
       timeout: 10000,
     });
     await context.setOffline(false);

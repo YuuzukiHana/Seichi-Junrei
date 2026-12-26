@@ -1,0 +1,59 @@
+.hm-quick-tools { display: contents; }
+.hm-quick-tools:has(.sj-pack-open) {
+  display: flex;
+  gap: clamp(10px, 1.4vw, 20px);
+  align-items: center;
+  order: 2;
+  justify-self: end;
+}
+.sj-pack-dialog {
+  width: min(410px, 92vw);
+  max-height: 90svh;
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--border-hairline);
+  border-radius: 22px;
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  box-shadow: 0 22px 80px rgb(8 23 48 / 22%);
+}
+.sj-pack-dialog::backdrop { background: rgb(10 25 46 / 45%); }
+.sj-pack-dialog>div { padding: clamp(18px,4vw,26px); }
+.sj-pack-dialog header, .sj-pack-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sj-pack-dialog h2 { font: 700 22px/1.4 var(--font-serif); }
+.sj-pack-dialog header button { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 50%; background: var(--bg-canvas); }
+.sj-pack { display: grid; gap: 12px; margin-top: 20px; font-size: 14px; line-height: 1.55; }
+.sj-pack-line span { color: var(--ofs-accent, var(--accent-primary)); font-variant-numeric: tabular-nums; }
+.sj-pack progress { display: block; width: 100%; height: 6px; accent-color: var(--ofs-accent, var(--accent-primary)); border-radius: 6px; overflow: hidden; }
+.sj-pack progress::-webkit-progress-bar { background: var(--ofs-line, var(--border-hairline)); }
+.sj-pack progress::-webkit-progress-value { background: var(--ofs-accent, var(--accent-primary)); }
+.sj-pack-dialog .sj-pack-save, .ofs-modal .sj-pack .sj-pack-save {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  min-height: 42px;
+  border-radius: 12px;
+  background: var(--ofs-accent, var(--accent-primary));
+  color: var(--ofs-on-accent, var(--bg-elevated));
+  font-size: 14px;
+  font-weight: 600;
+}
+.sj-pack .sj-pack-notes { font-size: 13px; color: var(--ofs-muted, var(--ink-secondary)); }
+.sj-pack .sj-pack-notes p+p { margin-top: 6px; }
+.sj-pack-notes:empty { display: none; }
+.ofs-modal .sj-pack { gap: 7px; font-size: 12px; margin: 0; }
+.ofs-modal .sj-pack .sj-pack-save { min-height: 36px; font-size: 13px; color: var(--ofs-accent); background: var(--ofs-soft); }
+.ofs-modal .sj-pack[data-complete=true] progress { display: none; }
+@media (max-width: 370px) {
+  .hm-quick-tools .hm-guide { font-size: 12px; gap: 4px; }
+}
+@media (max-width: 325px) {
+  .hm-quick-tools .hm-guide svg { display: none; }
+}
