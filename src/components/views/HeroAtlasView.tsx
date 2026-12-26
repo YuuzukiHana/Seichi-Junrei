@@ -46,7 +46,7 @@ const CHAPTERS: Chapter[] = [
   {
     id: 'suzuran-feature',
     name: '铃兰特辑',
-    japanese: '余白に咲く',
+    japanese: 'すずらん紀行',
     caption: '循着七朵白花去往北方',
     colors: ['#95c6ba', '#eef1d6', '#386f65'],
   },
@@ -476,10 +476,10 @@ export function HeroAtlasView({
             </div>
             <div className="jh-copy">
               <div className="jh-kicker">SEICHI JUNREI　·　JAPAN</div>
-              <h1>
+              <h2 className="jh-title">
                 <span>日本<small>双季</small></span>
                 <span>圣地巡礼</span>
-              </h1>
+              </h2>
               <div className="jh-theme-line">
                 <span className="jh-season-mark">{winter ? '雪' : '風'}</span>
                 <span lang="ja">{theme.labelJa}</span>
@@ -505,14 +505,14 @@ export function HeroAtlasView({
 
               <div className="jh-actions">
                 <button className="jh-enter" type="button" onClick={() => navigate('itinerary-studio')}>
-                  进入 30 天工作台 <span aria-hidden="true">⟶</span>
+                  规划 30 天行程 <span aria-hidden="true">⟶</span>
                 </button>
                 <button className="jh-replay" type="button" onClick={replay}>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M4 10A8 8 0 1 1 6 18M4 4V10H10" />
                     <path d="M10 8L16 12 10 16Z" />
                   </svg>
-                  重播开场电车
+                  看车窗风景
                 </button>
               </div>
             </div>
@@ -530,7 +530,7 @@ export function HeroAtlasView({
               <span>まもなく、発車します。</span>
               <strong>旅のはじまり</strong>
             </div>
-            <button type="button" onClick={() => setReplaying(false)}>跳过开场　→</button>
+            <button type="button" onClick={() => setReplaying(false)}>返回手账　→</button>
           </div>
         )}
       </header>
@@ -621,7 +621,7 @@ export function HeroAtlasView({
 
 const HERO_CSS = `
 .jh-view{
- --jh-serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK SC","Songti SC",SimSun,serif;
+ --jh-serif:var(--font-serif);
  width:100%;max-width:100%;min-width:0;position:relative;color:var(--ink-primary);
  overflow-x:clip;container-type:inline-size;overflow-wrap:anywhere
 }
@@ -646,18 +646,18 @@ const HERO_CSS = `
 }
 .jh-editorial{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(18px,2.7vw,42px);align-items:start;min-width:0}
 .jh-copy{min-width:0}
-.jh-view .vertical-jp{writing-mode:vertical-rl;text-orientation:mixed;font-family:var(--jh-serif)}
+.jh-view .vertical-jp{writing-mode:vertical-rl;text-orientation:mixed;font-family:var(--font-ja-serif)}
 .jh-vertical{display:flex;align-items:center;gap:14px;letter-spacing:.24em;font-size:13px;color:var(--accent-primary);white-space:nowrap;padding-top:2px}
 .jh-vertical i{height:48px;width:1px;background:var(--accent-primary);opacity:.6}
 .jh-kicker,.jh-index,.jh-stage-foot{
  color:var(--accent-primary);font:500 10px/1.7 Georgia,serif;letter-spacing:.22em
 }
-.jh-copy h1{
+.jh-copy .jh-title{
  font:500 clamp(42px,6.4vw,90px)/1.29 var(--jh-serif);letter-spacing:.15em;margin:15px 0 20px;
  color:var(--ink-primary);white-space:nowrap;text-shadow:0 2px 12px var(--bg-glass)
 }
-.jh-copy h1>span{display:block}
-.jh-copy h1 small{display:inline-block;font:500 13px/1.35 var(--jh-serif);writing-mode:vertical-rl;letter-spacing:.17em;color:var(--accent-warm);border:1px solid currentColor;padding:6px 3px 4px;margin-left:9px;vertical-align:middle;transform:rotate(5deg)}
+.jh-copy .jh-title>span{display:block}
+.jh-copy .jh-title small{display:inline-block;font:500 13px/1.35 var(--jh-serif);writing-mode:vertical-rl;letter-spacing:.17em;color:var(--accent-warm);border:1px solid currentColor;padding:6px 3px 4px;margin-left:9px;vertical-align:middle;transform:rotate(5deg)}
 .jh-theme-line{display:flex;align-items:center;gap:10px;font:500 13px var(--jh-serif);letter-spacing:.17em;color:var(--accent-primary)}
 .jh-season-mark{display:grid;place-items:center;width:30px;height:30px;border:1px solid currentColor;border-radius:50%;font-size:15px;letter-spacing:0}
 .jh-poem{font:400 clamp(15px,1.45vw,18px)/2.05 var(--jh-serif);letter-spacing:.085em;color:var(--ink-secondary);max-width:25em;margin:14px 0 22px;animation:jh-poem .6s ease-out}
@@ -729,14 +729,14 @@ button.jh-metric:hover{background:var(--accent-soft)}
 .jh-colophon{display:flex;align-items:center;justify-content:center;gap:24px;padding:42px 0;color:var(--accent-primary);font:12px var(--jh-serif);letter-spacing:.18em}
 @container (max-width:1050px){
  .jh-stamp-image{display:none}
- .jh-copy h1{font-size:clamp(41px,6.1cqw,65px)}
+ .jh-copy .jh-title{font-size:clamp(41px,6.1cqw,65px)}
  .jh-layout{padding-inline:34px;min-height:550px}
  .jh-switch button{padding-inline:10px}
 }
 @container (max-width:820px){
  .jh-layout{grid-template-columns:minmax(0,1fr);padding:48px clamp(21px,6cqw,50px) 72px;gap:22px}
  .jh-editorial{gap:clamp(14px,4cqw,30px)}
- .jh-copy h1{font-size:clamp(39px,10.7cqw,69px);margin:12px 0 17px}
+ .jh-copy .jh-title{font-size:clamp(39px,10.7cqw,69px);margin:12px 0 17px}
  .jh-poem{max-width:30em;margin:12px 0 17px}
  .jh-sky-veil{background:linear-gradient(180deg,var(--bg-canvas) 0%,var(--bg-glass) 39%,transparent 78%)}
  .jh-theatre>.jh-shore{top:auto;height:55%;bottom:0}
@@ -759,8 +759,8 @@ button.jh-metric:hover{background:var(--accent-soft)}
  .jh-editorial{gap:13px}
  .jh-vertical{font-size:11px;gap:11px;letter-spacing:.16em}
  .jh-vertical i{height:31px}
- .jh-copy h1{font-size:clamp(32px,11.4cqw,52px);letter-spacing:.12em}
- .jh-copy h1 small{font-size:11px}
+ .jh-copy .jh-title{font-size:clamp(32px,11.4cqw,52px);letter-spacing:.12em}
+ .jh-copy .jh-title small{font-size:11px}
  .jh-kicker{font-size:9px;letter-spacing:.15em}
  .jh-poem{font-size:14px;line-height:1.9;letter-spacing:.055em}
  .jh-switch-row{gap:7px}

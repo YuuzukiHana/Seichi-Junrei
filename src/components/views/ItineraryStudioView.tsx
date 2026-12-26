@@ -1,4 +1,7 @@
 import * as React from 'react';
+import { isAndroidNativeApp, saveAndroidFile } from '@/utils/nativeBridge';
+import { hasSoyaRoute, SOYA } from '@/data/soya-route';
+import { SoyaGuide } from './SoyaGuide';
 import {
   DndContext,
   KeyboardSensor,
@@ -42,6 +45,10 @@ import type {
   TransportMode,
 } from '@/types/travel';
 import { downloadIcsFile } from '@/utils/ics';
+import {
+  FIRST_TRIP_DATE, LAST_TRIP_DATE, SAMPLE_START_DATES,
+  isTripStartDate, nextTripStartDate, tripDateAt, tripDateLabel, tripRangeLabel, tripWeekday,
+} from '@/utils/tripDates';
 import { downloadKmlFile } from '@/utils/kml';
 import {
   buildShareUrl,
@@ -197,10 +204,12 @@ async function copyText(text: string) {
 
 function saveJson(text: string, season: Season) {
   const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+  const filename = `seichi-${season}-${new Date().toISOString().slice(0, 10)}.json`;
+  if (isAndroidNativeApp()) return saveAndroidFile(filename, blob);
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `seichi-${season}-${new Date().toISOString().slice(0, 10)}.json`;
+  anchor.download = filename;
   const host = document.querySelector('dialog[open]') ?? document.body;
   host.appendChild(anchor);
   try {
@@ -251,7 +260,7 @@ function StudioDialog({
   large = false,
 }: {
   title: string;
-  kicker: string;
+  kicker: React.ReactNode;
   onClose: () => void;
   children: React.ReactNode;
   drawer?: boolean;
@@ -400,6 +409,11 @@ function DayRibbon({
                 <i style={{ backgroundColor: season === 'winter' ? region.winterColor : region.summerColor }} />
                 Day {dayNumber(day.day)}
               </span>
+              {day.dateISO && (
+                <time dateTime={day.dateISO}>
+                  {day.dateISO.slice(5).replace('-', '/')} {tripWeekday(day.dateISO)}
+                </time>
+              )}
               <small>{day.baseCity}</small>
             </button>
           );
@@ -619,6 +633,9 @@ function OptimizationPanel({
       )}
 
       <p className="jt-subtle">按景点经纬度计算日内路径。应用后保留原有景点与备注，请同步核对时段、列车班次和预约时间。</p>
+      {(multi ? days.slice(start, end + 1) : [current]).some((day) =>
+        hasSoyaRoute(day) && day.spots.some((s) => s.poiId === SOYA.returnStop)
+      ) && <p className="jt-subtle">稚内往返宗谷岬有固定班次，这一天保留现有顺序。仍可手动调整站点。</p>}
       {computation.error && <div className="jt-alert" role="alert">{computation.error}</div>}
 
       {report && (
@@ -867,10 +884,12 @@ function makeSharePayload(
   season: Season,
   itineraries: TravelStoreState['itineraries'],
   collected: TravelStoreState['collectedStamps'],
+  tripStartDates: TravelStoreState['tripStartDates'],
 ): SharePayload {
   return {
     v: 1,
     season,
+    tripStartDates,
     itineraries: {
       winter: compactDays('winter', itineraries.winter),
       summer: compactDays('summer', itineraries.summer),
@@ -918,6 +937,7 @@ function SyncPanel({ onImported }: { onImported: (message: string) => void }) {
   const {
     season,
     itineraries,
+    tripStartDates,
     collectedStamps,
     exportStateJson,
     importStateJson,
@@ -925,8 +945,8 @@ function SyncPanel({ onImported }: { onImported: (message: string) => void }) {
   } = useTravelStore();
 
   const payload = React.useMemo(
-    () => makeSharePayload(season, itineraries, collectedStamps),
-    [season, itineraries, collectedStamps],
+    () => makeSharePayload(season, itineraries, collectedStamps, tripStartDates),
+    [season, itineraries, collectedStamps, tripStartDates],
   );
 
   const shared = React.useMemo(() => {
@@ -990,10 +1010,10 @@ function SyncPanel({ onImported }: { onImported: (message: string) => void }) {
     }
   };
 
-  const exportJson = () => {
+  const exportJson = async () => {
     try {
-      saveJson(exportStateJson(), season);
-      setNotice('已生成完整 JSON 备份。');
+      const message = await saveJson(exportStateJson(), season);
+      setNotice(message ?? '已生成完整 JSON 备份。');
       setError('');
     } catch (exportError) {
       setError(messageOf(exportError));
@@ -1030,7 +1050,7 @@ function SyncPanel({ onImported }: { onImported: (message: string) => void }) {
     <div className="jt-stack">
       <section className="jt-sync-section">
         <h3>压缩链接与二维码</h3>
-        <p className="jt-subtle">链接包含两季景点顺序、酒店中文名、景点备注与朱印手记。请只分享给信任的人。</p>
+        <p className="jt-subtle">链接包含两季出发日、景点顺序、酒店中文名、景点备注与朱印手记。请只分享给信任的人。</p>
         {shared.error && <div className="jt-alert" role="alert">{shared.error}</div>}
         {shared.url && (
           <>
@@ -1470,7 +1490,7 @@ function SortableStop({
             <span className="jt-ticket-summary">
               {spot && <span className="jt-jp" lang="ja">{spot.nameJa}</span>}
               <span>{item.highlight}</span>
-              {item.mealOrDessertNote && <span className="jt-food">食事 · {item.mealOrDessertNote}</span>}
+              {item.mealOrDessertNote && <span className="jt-food"><span lang="ja">食事</span> · {item.mealOrDessertNote}</span>}
               {spot && <WorkBadges spot={spot} />}
             </span>
           }
@@ -1510,7 +1530,7 @@ function SortableStop({
                 const exists = entry.spots.some((stop) => stop.poiId === item.poiId);
                 return (
                   <option key={entry.day} value={entry.day} disabled={exists}>
-                    Day {dayNumber(entry.day)} · {entry.baseCity}{exists ? '（已有）' : ''}
+                    Day {dayNumber(entry.day)} · {entry.dateLabel} · {entry.baseCity}{exists ? '（已有）' : ''}
                   </option>
                 );
               })}
@@ -1949,6 +1969,67 @@ function MapColumn({
   );
 }
 
+function TripDates({
+  season, start, onApplied,
+}: {
+  season: Season;
+  start: string;
+  onApplied: (message: string) => void;
+}) {
+  const apply = useTravelStore((state) => state.setTripStartDate);
+  const [draft, setDraft] = React.useState(start);
+  const valid = isTripStartDate(draft);
+  const selected = valid ? draft : start;
+  const suggested = nextTripStartDate(season);
+  const currentYear = Number(suggested.slice(0, 4));
+  const year = selected.slice(0, 4);
+  const years = Array.from(new Set([
+    ...Array.from({ length: 12 }, (_, offset) => String(currentYear - 3 + offset)),
+    year, start.slice(0, 4),
+  ])).sort();
+
+  function changeYear(next: string) {
+    const candidate = next + selected.slice(4);
+    setDraft(candidate.endsWith('-02-29') && !isTripStartDate(candidate)
+      ? next + '-02-28'
+      : candidate);
+  }
+
+  return (
+    <form id="trip-dates" className="jt-trip-dates" aria-label="设置行程日期"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid && apply(season, draft)) onApplied(`已更新${season === 'winter' ? '冬季' : '夏季'}行程 · ${tripRangeLabel(draft)}`);
+      }}
+    >
+      <div className="jt-date-range" aria-live="polite">
+        <span className="jt-eyebrow">{draft === start ? '旅行日期' : '改期预览'} · 日本时间</span>
+        <strong>{tripRangeLabel(selected)}</strong>
+        <span>
+          {valid
+            ? `${tripWeekday(selected)}出发 · ${tripWeekday(tripDateAt(selected, 30))}结束`
+            : '请填写完整有效的出发日期'}
+        </span>
+      </div>
+      <label className="jt-field">出发年份
+        <select value={year} onChange={(event) => changeYear(event.currentTarget.value)}>
+          {years.map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
+      </label>
+      <label className="jt-field">出发日期
+        <input type="date" required min={FIRST_TRIP_DATE} max={LAST_TRIP_DATE} value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)} />
+      </label>
+      <button className="jt-btn jt-primary" type="submit" disabled={!valid || draft === start}>应用日期</button>
+      {draft !== start ? (
+        <button type="button" className="jt-text-btn" onClick={() => setDraft(start)}>取消改期</button>
+      ) : start !== suggested ? (
+        <button type="button" className="jt-text-btn" onClick={() => setDraft(suggested)}>下个{season === 'winter' ? '冬' : '夏'}季</button>
+      ) : null}
+    </form>
+  );
+}
+
 export function ItineraryStudioView({
   onOpenStampModal,
   onOpenOutFrameModal,
@@ -1959,6 +2040,7 @@ export function ItineraryStudioView({
     selectedDay,
     selectedPoiId,
     itineraries,
+    tripStartDates,
     past,
     future,
     reducedMotion,
@@ -1979,6 +2061,7 @@ export function ItineraryStudioView({
   const [noticeVersion, setNoticeVersion] = React.useState(0);
 
   const days = itineraries[season];
+  const startDate = tripStartDates[season];
   const day = days.find((entry) => entry.day === selectedDay) ?? days[0];
   const selectedSpot = selectedPoiId ? POI_MAP[selectedPoiId] : undefined;
   const seasonLabel = season === 'winter' ? '冬季' : '夏季';
@@ -2056,11 +2139,12 @@ export function ItineraryStudioView({
     setSeason(value);
   };
 
-  const exportFile = (extension: 'kml' | 'ics') => {
+  const exportFile = async (extension: 'kml' | 'ics') => {
     try {
-      if (extension === 'kml') downloadKmlFile(season, days, POI_MAP);
-      else downloadIcsFile(season, days, POI_MAP);
-      notify(`已生成${seasonLabel} ${days.length} 日 .${extension} 文件。`);
+      const message = extension === 'kml'
+        ? await downloadKmlFile(season, days, POI_MAP)
+        : await downloadIcsFile(season, days, POI_MAP, startDate);
+      notify(message ?? `已生成${seasonLabel} ${days.length} 日 .${extension} 文件。`);
     } catch (error) {
       notify(`导出失败。${messageOf(error)}`);
     }
@@ -2101,6 +2185,7 @@ export function ItineraryStudioView({
 
       {day ? (
         <>
+          <TripDates key={season + startDate} season={season} start={startDate} onApplied={notify} />
           <div className="jt-nav-sticky">
             <DayRibbon
               days={days}
@@ -2174,6 +2259,12 @@ export function ItineraryStudioView({
                   {day.dateLabel}　·　{REGION_META[day.region].nameZh}　·　{day.baseCity}
                 </div>
                 <h2>{day.title}</h2>
+                {startDate !== SAMPLE_START_DATES[season] && (
+                  <p className="jt-sample-note">
+                    原路线按{tripDateLabel(SAMPLE_START_DATES[season], day.day)}编写。
+                    下方文字中的日期、星期、班次和节庆仅供参考，请按所选日期核对。
+                  </p>
+                )}
                 <p>{day.subtitle}</p>
                 <p className="jt-subtle">{day.paceSummary}</p>
               </div>
@@ -2184,6 +2275,7 @@ export function ItineraryStudioView({
               </div>
             </header>
 
+            {hasSoyaRoute(day) && <SoyaGuide day={day} />}
             <div className="jt-panes">
               {(wide || pane === 'schedule') && (
                 <ScheduleColumn
@@ -2206,7 +2298,7 @@ export function ItineraryStudioView({
             <StudioDialog
               key={`detail-${selectedSpot.id}`}
               title={selectedSpot.nameZh}
-              kicker={`FIELD GUIDE　/　${REGION_META[selectedSpot.region].nameJa}`}
+              kicker={<>FIELD GUIDE　/　<span lang="ja">{REGION_META[selectedSpot.region].nameJa}</span></>}
               onClose={closePanel}
               drawer
             >
@@ -2289,7 +2381,7 @@ export function ItineraryStudioView({
 
 const STUDIO_CSS = `
 .jt-studio{
- --jt-serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK SC","Songti SC",SimSun,serif;
+ --jt-serif:var(--font-serif);
  --jt-radius:5px;
  --jt-pad:clamp(15px,2.2vw,25px);
  position:relative;isolation:isolate;min-width:0;width:100%;max-width:100%;
@@ -2375,6 +2467,23 @@ const STUDIO_CSS = `
 }
 .jt-segment button[aria-pressed=true]{background:var(--bg-elevated);color:var(--accent-primary);box-shadow:var(--shadow-ticket);font-weight:600}
 .jt-season{min-width:148px}
+.jt-trip-dates{
+ display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;padding:12px 0 17px;
+ border-top:1px solid var(--border-hairline);scroll-margin-top:90px
+}
+.jt-trip-dates .jt-field{gap:3px;font-size:12px}
+.jt-trip-dates .jt-field input,.jt-trip-dates .jt-field select{padding:8px 10px;font-variant-numeric:tabular-nums}
+.jt-trip-dates .jt-field select{min-width:94px}
+.jt-date-range{margin-right:auto;display:grid;gap:2px;color:var(--ink-secondary);font-size:12px}
+.jt-date-range strong{font:500 21px/1.4 var(--jt-serif);color:var(--ink-primary);font-variant-numeric:tabular-nums}
+.jt-day-copy .jt-sample-note{border-inline-start:2px solid var(--accent-warm);padding-left:10px;font-size:12px;line-height:1.65}
+.jt-day-chip time{display:block;white-space:nowrap;margin-top:3px;font-variant-numeric:tabular-nums;font-size:11px}
+@container (max-width:700px){
+ .jt-trip-dates{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,2fr);gap:8px}
+ .jt-date-range{grid-column:1/-1}
+ .jt-trip-dates .jt-field input,.jt-trip-dates .jt-field select{font-size:16px;padding:7px 6px;min-width:0}
+ .jt-trip-dates .jt-btn:only-of-type{grid-column:1/-1}
+}
 .jt-nav-sticky{
  position:sticky;top:var(--travel-sticky-top,0px);z-index:13;min-width:0;
  background:var(--bg-glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);

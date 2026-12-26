@@ -51,6 +51,7 @@ export interface CommandPaletteModalProps {
   onClose: () => void;
   onOpenTool?: (tool: CommandPaletteTool) => void;
   onOpenStampModal?: (spot: Spot) => void;
+  onLocateSpot?: (spot: Spot) => void;
 }
 
 interface TravelStoreApi {
@@ -311,19 +312,19 @@ const COMMANDS: readonly CommandDefinition[] = [
     action: { type: 'time', value: 'night' },
   },
   {
-    title: '全景地图',
+    title: '巡礼地图',
     description: '打开视图',
     aliases: '首页 主地图 地图 圣地地图 日本地图 atlas map hero',
     action: { type: 'view', value: 'hero-atlas' },
   },
   {
-    title: '行程工作台',
+    title: '行程计划',
     description: '打开视图',
     aliases: '日程 行程 编辑 计划 路线 行程编排 itinerary studio',
     action: { type: 'view', value: 'itinerary-studio' },
   },
   {
-    title: '作品墙',
+    title: '作品索引',
     description: '打开视图',
     aliases: '全部动画 小说 动漫 作品 作品库 catalog works wall',
     action: { type: 'view', value: 'works-wall' },
@@ -1666,7 +1667,10 @@ const ResultRow = React.memo(function ResultRow({
 
   const copy = (
     <span className="tcp-copy">
-      <span className="tcp-title">{entry.title}</span>
+      <span className="tcp-title">{target.group === 'works' && target.work.titleJa &&
+        target.work.titleJa !== target.work.titleZh ? (
+          <>{target.work.titleZh} / <span lang="ja">{target.work.titleJa}</span></>
+        ) : entry.title}</span>
       <span className="tcp-description">{entry.description}</span>
     </span>
   );
@@ -2545,6 +2549,7 @@ function PaletteContent({
   onClose,
   onOpenTool,
   onOpenStampModal,
+  onLocateSpot,
 }: PaletteContentProps): React.ReactElement {
   const sources = React.useMemo(getSources, []);
   const { store } = sources;
@@ -2676,7 +2681,8 @@ function PaletteContent({
 
       switch (target.group) {
         case 'spots':
-          locateSpot(store, target.spot);
+          if (onLocateSpot) onLocateSpot(target.spot);
+          else locateSpot(store, target.spot);
           break;
 
         case 'works':
@@ -2698,7 +2704,7 @@ function PaletteContent({
 
       onClose();
     },
-    [store, onClose, onOpenTool],
+    [store, onClose, onOpenTool, onLocateSpot],
   );
 
   const openStamp = React.useCallback(

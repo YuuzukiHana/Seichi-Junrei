@@ -20,7 +20,7 @@ const WEATHER: Record<Season, string[]> = {
   summer: ['晴', '多云', '阴', '小雨', '阵雨', '海风', '晚霞'],
 };
 
-const SERIF = '"Yu Mincho","Noto Serif JP","Songti SC",serif';
+const SERIF = 'var(--font-serif)';
 
 function StampPress({
   active,
@@ -335,14 +335,14 @@ function CheckinSheet({
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 11, color: 'var(--ink-secondary)', letterSpacing: '.2em' }}>
+            <div lang="ja" style={{ fontSize: 11, color: 'var(--ink-secondary)', letterSpacing: '.2em' }}>
               駅スタンプ · {previous ? '旅の記録' : '巡礼記念'}
             </div>
             <h2 id={titleId} style={{ fontFamily: SERIF, fontSize: 23, margin: '7px 0 3px', lineHeight: 1.4 }}>
               {spot.nameZh}
             </h2>
             <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
-              {spot.nameJa} · {spot.prefecture}
+              <span lang="ja">{spot.nameJa}</span> · {spot.prefecture}
             </div>
           </div>
           <button
@@ -385,7 +385,7 @@ function CheckinSheet({
             designId={spot.stampDesignId}
             color={meta.inkColor}
           />
-          <p style={{ textAlign: 'center', margin: '0 0 4px', fontFamily: SERIF, fontSize: 14, fontWeight: 700, color: meta.inkColor }}>
+          <p lang="ja" style={{ textAlign: 'center', margin: '0 0 4px', fontFamily: SERIF, fontSize: 14, fontWeight: 700, color: meta.inkColor }}>
             {meta.nameJa}
           </p>
           <p style={{ textAlign: 'center', fontSize: 12, margin: 0 }}>{meta.tagline}</p>

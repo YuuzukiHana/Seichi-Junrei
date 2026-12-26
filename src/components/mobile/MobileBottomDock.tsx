@@ -42,8 +42,8 @@ interface DockIconProps {
 }
 
 const PRIMARY_DESTINATIONS = [
-  { view: 'hero-atlas', label: '图谱' },
-  { view: 'itinerary-studio', label: '60天' },
+  { view: 'hero-atlas', label: '地图' },
+  { view: 'itinerary-studio', label: '行程' },
   { view: 'works-wall', label: '作品' },
 ] as const;
 

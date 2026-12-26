@@ -245,6 +245,14 @@
 
 /* 长地名、日文标题、价格与链接 */
 
+/* Keep both halves of a long place name readable next to the route controls. */
+.jt-studio .jt-spot-title,
+.jt-studio .jt-day-copy h2,
+.scm-card h3 {
+  line-break: strict;
+  text-wrap: balance;
+}
+
 :where(
   [data-perf-grid],
   [data-perf-item],

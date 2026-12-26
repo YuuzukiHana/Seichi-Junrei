@@ -4,16 +4,13 @@ import type {
   Season,
   Spot,
 } from '../types/travel';
+import { isTripStartDate, SAMPLE_START_DATES, tripDateAt } from './tripDates';
+import { isAndroidNativeApp, saveAndroidFile } from './nativeBridge';
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 const MINUTES_PER_DAY = 1440;
 const TIME_ZONE = 'Asia/Tokyo';
-
-const SEASON_ANCHORS: Record<Season, number> = {
-  winter: Date.UTC(2027, 0, 22),
-  summer: Date.UTC(2027, 6, 18),
-};
 
 const PRIVATE_BATH_NAMES: Record<
   NonNullable<HotelStay['privateBathType']>,
@@ -289,8 +286,18 @@ export function generateItineraryIcs(
   season: Season,
   days: DayPlan[],
   poiMap: Record<string, Spot>,
+  startDate?: string,
 ): string {
-  const anchor = SEASON_ANCHORS[season];
+  const dated = days.find((day) => day.dateISO);
+  // Older callers pass the raw reference itinerary without a civil date.
+  const departure = startDate ?? (dated?.dateISO
+    ? tripDateAt(dated.dateISO, 2 - dated.day)
+    : SAMPLE_START_DATES[season]);
+  if (!isTripStartDate(departure)) throw new RangeError('请先确认行程出发日期。');
+  const anchor = Date.parse(departure + 'T00:00:00Z');
+  const referenceNote = departure !== SAMPLE_START_DATES[season]
+    ? '路线说明中的星期、节庆、营业和班次取自样本行程，请核对出行当日安排。'
+    : '';
   const seasonName = season === 'winter' ? '冬季' : '夏季';
   const stamp = `${formatDateTime(Date.now())}Z`;
 
@@ -381,6 +388,7 @@ export function generateItineraryIcs(
         alarm: false,
         details: [
           day.title,
+          referenceNote,
           `中文名：${spot.nameZh}`,
           `日文原名：${spot.nameJa}`,
           item.timeSlot ? `行程时段：${item.timeSlot}` : '',
@@ -436,6 +444,7 @@ export function generateItineraryIcs(
       alarm: true,
       details: [
         hotelType,
+        referenceNote,
         `中文名：${hotel.nameZh}`,
         `日文原名：${hotel.nameJa}`,
         `住宿区域：${hotel.area}`,
@@ -472,7 +481,8 @@ export function downloadIcsFile(
   season: Season,
   days: DayPlan[],
   poiMap: Record<string, Spot>,
-): void {
+  startDate?: string,
+): void | Promise<string> {
   if (
     typeof document === 'undefined' ||
     typeof Blob === 'undefined' ||
@@ -482,18 +492,20 @@ export function downloadIcsFile(
     throw new Error('日历下载需要支持 Blob URL 的浏览器环境。');
   }
 
-  const content = generateItineraryIcs(season, days, poiMap);
+  const content = generateItineraryIcs(season, days, poiMap, startDate);
 
   const blob = new Blob([content], {
     type: 'text/calendar;charset=utf-8',
   });
 
+  const filename = `seichi-junrei-${season}-${startDate ? startDate + '-' : ''}30days.ics`;
+  if (isAndroidNativeApp()) return saveAndroidFile(filename, blob);
   const anchor = document.createElement('a');
   const objectUrl = URL.createObjectURL(blob);
 
   try {
     anchor.href = objectUrl;
-    anchor.download = `seichi-junrei-${season}-30days.ics`;
+    anchor.download = filename;
     anchor.style.display = 'none';
 
     document.body.appendChild(anchor);

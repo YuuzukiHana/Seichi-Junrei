@@ -11,6 +11,8 @@ import { STAMP_DESIGN_CATALOG } from '../types/stamps';
 import type { CollectedStamp } from '../types/stamps';
 import type { SharePayload } from '../types/store';
 import type { DayPlan, Season } from '../types/travel';
+import { getRuntimePlatform } from './nativeBridge';
+import { isTripStartDates, type TripStartDates } from './tripDates';
 
 function resolveLibrary<T extends object>(source: T): T {
   return (source as T & { default?: T }).default ?? source;
@@ -48,6 +50,7 @@ interface CompactWireV1 {
   w: WireSeason;
   u: WireSeason;
   t: CollectedStamp[];
+  a?: TripStartDates;
   b?: string;
   d?: [number, string];
   x?: number[][];
@@ -422,7 +425,7 @@ function isStampList(value: unknown): value is CollectedStamp[] {
 }
 
 function isSharePayload(value: unknown): value is SharePayload {
-  if (!hasFields(value, ['v', 'season', 'itineraries', 'stamps'])) {
+  if (!hasFields(value, ['v', 'season', 'itineraries', 'stamps'], ['tripStartDates'])) {
     return false;
   }
 
@@ -430,6 +433,7 @@ function isSharePayload(value: unknown): value is SharePayload {
 
   return (
     v === 1 &&
+    (value.tripStartDates === undefined || isTripStartDates(value.tripStartDates)) &&
     isSeason(season) &&
     hasFields(itineraries, ['winter', 'summer']) &&
     isValidItinerary(itineraries['winter']) &&
@@ -500,6 +504,7 @@ export function compactSharePayload(
   return {
     v: 1,
     season: payload.season,
+    ...(payload.tripStartDates && { tripStartDates: { ...payload.tripStartDates } }),
     itineraries: {
       winter: changedDays('winter'),
       summer: changedDays('summer'),
@@ -631,6 +636,7 @@ function createCompactWire(payload: SharePayload): CompactWireV1 {
     w: wireWinter,
     u: wireSummer,
     t: payload.stamps,
+    ...(payload.tripStartDates && { a: payload.tripStartDates }),
   };
 
   if (usesDefaultOmission(wireWinter, wireSummer)) {
@@ -865,16 +871,17 @@ function decodeCompactWire(
     !hasFields(
       value,
       ['c', 's', 'w', 'u', 't'],
-      ['b', 'd', 'x'],
+      ['a', 'b', 'd', 'x'],
     )
   ) {
     return null;
   }
 
-  const { c, s, w, u, t, b, d, x } = value;
+  const { c, s, w, u, t, a, b, d, x } = value;
 
   if (
     c !== 1 ||
+    (a !== undefined && !isTripStartDates(a)) ||
     (s !== 'w' && s !== 's') ||
     !isStampList(t) ||
     (b !== undefined && typeof b !== 'string')
@@ -938,6 +945,7 @@ function decodeCompactWire(
   const payload: SharePayload = {
     v: 1,
     season: s === 'w' ? 'winter' : 'summer',
+    ...(a && { tripStartDates: a }),
     itineraries: { winter, summer },
     stamps: t,
   };
@@ -1229,18 +1237,27 @@ export function decodeSharePayload(code: string): SharePayload | null {
   return decodeSharePayloadDetailed(code).payload;
 }
 
+const PUBLIC_SHARE_URL = 'https://yuuzukihana.github.io/Seichi-Junrei/';
+
+function defaultShareBase(): string {
+  // WebView 的本地源只在本机有效，分享时也不带出它的参数和片段。
+  const platform = getRuntimePlatform();
+  if (platform === 'android-apk' || platform === 'ios-app') {
+    return PUBLIC_SHARE_URL;
+  }
+  const current =
+    typeof window !== 'undefined' ? window.location?.href : undefined;
+  if (!current || !/^https?:\/\//i.test(current) || /^https:\/\/localhost(?:[/?#]|$)/i.test(current)) {
+    return PUBLIC_SHARE_URL;
+  }
+  return current;
+}
+
 export function buildShareUrl(
   payload: SharePayload,
   baseUrl?: string,
 ): string {
-  const current =
-    typeof window !== 'undefined' ? window.location?.href : undefined;
-
-  const fallback =
-    current && /^https?:\/\//i.test(current)
-      ? current
-      : 'http://localhost/';
-
+  const fallback = defaultShareBase();
   const url = new URL(baseUrl ?? fallback, fallback);
 
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {

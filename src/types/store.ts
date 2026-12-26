@@ -1,4 +1,5 @@
 import type { CollectedStamp } from './stamps';
+import type { TripStartDates } from '../utils/tripDates';
 import type { TimeOfDay, TransitionKind } from './theme';
 import type {
   CollectionTabId,
@@ -30,6 +31,7 @@ export interface PlaybackState {
 export interface SharePayload {
   v: 1;
   season: Season;
+  tripStartDates?: TripStartDates;
   itineraries: Record<
     Season,
     {
@@ -45,6 +47,7 @@ export interface SharePayload {
 export interface ShareImportBackup {
   savedAt: string;
   season: Season;
+  tripStartDates?: TripStartDates;
   itineraries: Record<Season, DayPlan[]>;
   collectedStamps: Record<string, CollectedStamp>;
 }
@@ -85,6 +88,8 @@ export interface SharePayloadImportResult {
 
 export interface TravelStoreState {
   season: Season;
+  tripStartDates: TripStartDates;
+  setTripStartDate: (season: Season, startDate: string) => boolean;
   timeOfDay: TimeOfDay;
   activeView: ViewId;
   activeCollectionTab: CollectionTabId;

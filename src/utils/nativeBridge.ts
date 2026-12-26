@@ -1,5 +1,8 @@
 import type { ThemeVariant } from '../types/theme';
 import type { ViewId } from '../types/travel';
+import { writeAndroidFile } from './androidExport';
+
+export { saveAndroidFile } from './androidExport';
 
 /**
  * 浏览器与 Capacitor WebView 共用的运行时接口。
@@ -391,6 +394,12 @@ export async function shareOrDownloadFile(
     typeof content !== 'string' && content.type === type
       ? content
       : new Blob([content], { type });
+
+  if (isAndroidNativeApp()) {
+    const result = await writeAndroidFile(name, blob);
+    if (result === 'cancelled') throw new DOMException('已取消保存。', 'AbortError');
+    return 'downloaded';
+  }
 
   const navigatorApi = window.navigator;
 

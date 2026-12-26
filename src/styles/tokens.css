@@ -5,6 +5,34 @@
    LOCKED IN WAVE 0 — READ-ONLY FOR WAVES 1-2 WORKERS.
    ========================================================================== */
 
+/* Keep regional glyphs together even when a network font is unavailable.
+   Mark an original Japanese title or address on the smallest element with lang="ja". */
+:root {
+  --font-zh-sans: 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC',
+    'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Hiragino Sans GB',
+    system-ui, sans-serif;
+  --font-zh-serif: 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC',
+    'Songti SC', 'STSong', 'SimSun', serif;
+  --font-ja-sans: 'Noto Sans JP', 'Noto Sans CJK JP', 'Source Han Sans JP',
+    'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic',
+    'Meiryo', system-ui, sans-serif;
+  --font-ja-serif: 'Noto Serif JP', 'Noto Serif CJK JP', 'Source Han Serif JP',
+    'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'MS PMincho', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas,
+    'Liberation Mono', monospace;
+}
+
+:root,
+[lang|='zh'] {
+  --font-sans: var(--font-zh-sans);
+  --font-serif: var(--font-zh-serif);
+}
+
+[lang|='ja'] {
+  --font-sans: var(--font-ja-sans);
+  --font-serif: var(--font-ja-serif);
+}
+
 :root,
 [data-theme='winter-day'] {
   --bg-canvas: #f5f8fc;

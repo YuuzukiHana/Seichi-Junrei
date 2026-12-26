@@ -2,11 +2,11 @@ import type { RegionId, Spot, WorkCatalogEntry } from '../types/travel';
 import { CANONICAL_WORK_LIST, CANONICAL_WORKS } from './work-ids';
 import { CHUGOKU_SHIKOKU_POIS } from './pois/chugoku-shikoku';
 import { KYUSHU_POIS } from './pois/kyushu';
-import { HOKKAIDO_POIS } from './pois/hokkaido';
+import { HOKKAIDO_POIS, SOYA_TRANSIT_POIS } from './pois/hokkaido';
 
 // 内联 work-ids.ts 的实际键集共有 83 部，五档分别为 15、12、23、20、13 部。
 // 本模块依照真实 canonical 键集逐项编目，保留其原始标题、档位和全部标签。
-// 地域节点共 64 个，分别为中国四国 19 个、九州 20 个、北海道 25 个。
+// 除原有地域节点，稚内与宗谷岬的交通节点同样进入作品索引。
 // 其他地域的 spotIds 由全库合并层按 workId 继续聚合。
 // 《超时空辉夜姬》已由作品官方网站确认东京都立川市为现实舞台。
 // [官方活动报道](https://www.news.cho-kaguyahime.com/1591/)
@@ -16,6 +16,7 @@ const regionalSpots: Spot[] = [
   ...CHUGOKU_SHIKOKU_POIS,
   ...KYUSHU_POIS,
   ...HOKKAIDO_POIS,
+  ...SOYA_TRANSIT_POIS,
 ];
 
 const regionalSpotIds = new Map<string, Set<string>>();
@@ -589,11 +590,11 @@ export const WORKS_CATALOG: WorkCatalogEntry[] = [
     thematicEasterEggNote: '河川敷、桥梁、车站与商店街是主要散步地点。圣诞节前后的城市灯光适合延伸冬季主题。',
   }),
   entry('mimosa-no-kokuhaku', {
-    regions: [],
-    primaryCities: [],
+    regions: ['hokkaido', 'chubu'],
+    primaryCities: ['稚内市', '福井市'],
     synopsisNote: '纸木咲马与槙之木汐在一座乡镇重新面对儿时的友谊、喜欢的人与他人的期待。八目迷借汐选择以自己的方式生活，写下关系改变时的犹疑和勇气。',
-    hasVerifiedRealLocations: false,
-    thematicEasterEggNote: '原作将舞台设置在乡间城镇，暂未找到足以确认具体背景坐标的公开依据。可以把含羞草、校外步道、乡间车站与夏日自行车作为阅读意象，避免绑定现实学校和私人住址。',
+    hasVerifiedRealLocations: true,
+    thematicEasterEggNote: '第五卷中，咲马与汐在北海道修学旅行途中来到宗谷岬。可从稚内站前乘巴士往返。车站是实用换乘点，福井是延伸阅读站。故事中的乡间学校和住宅没有绑定现实地址。',
   }),
   entry('sakura-no-shiro', {
     regions: [],

@@ -362,21 +362,8 @@ export default defineConfig({
                     },
                   },
                 },
-                {
-                  urlPattern:
-                    /^https:\/\/[a-z]\.basemaps\.cartocdn\.com\/.*/i,
-                  handler: 'CacheFirst',
-                  options: {
-                    cacheName: 'map-tiles-cache',
-                    cacheableResponse: {
-                      statuses: [0, 200],
-                    },
-                    expiration: {
-                      maxEntries: 600,
-                      maxAgeSeconds: 60 * 60 * 24 * 30,
-                    },
-                  },
-                },
+                // Street tiles use their own HTTP caching headers. Never prefetch
+                // them or keep opaque responses in Workbox's Cache Storage.
                 {
                   urlPattern:
                     /^https:\/\/fonts\.googleapis\.com\/css2?(?:\?|$)/i,

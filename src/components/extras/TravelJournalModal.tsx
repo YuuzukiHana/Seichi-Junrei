@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isAndroidNativeApp, saveAndroidFile } from '../../utils/nativeBridge';
 import { createPortal } from 'react-dom';
 import type { DayPlan, DaySpotItem, Season, Spot } from '../../types/travel';
 import type { CollectedStamp } from '../../types/stamps';
@@ -2222,6 +2223,10 @@ function FileViewer({
 
   const save = () => {
     void execute(async () => {
+      if (isAndroidNativeApp()) {
+        setMessage(await saveAndroidFile(file.name, file));
+        return;
+      }
       const plugins = nativePlugins();
       if (plugins?.Filesystem) {
         try {
@@ -2966,7 +2971,7 @@ function JournalDesk({
     let requested = false;
     const first = files[0];
 
-    if (files.length === 1 && first && !nativePlugins()?.Filesystem) {
+    if (files.length === 1 && first && !isAndroidNativeApp() && !nativePlugins()?.Filesystem) {
       try {
         downloadFile(first.file);
         requested = true;

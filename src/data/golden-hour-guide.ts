@@ -569,8 +569,9 @@ export function getSeasonalSunsetWindow(
   lat: number,
   lng: number,
   season: Season,
+  customWindow?: Pick<GoldenHourSeasonConfig, 'comparisonStart' | 'comparisonEnd'>,
 ): SeasonalSunsetWindow | null {
-  const config = GOLDEN_HOUR_SEASONS[season];
+  const config = customWindow ?? GOLDEN_HOUR_SEASONS[season];
   const count = Math.round(
     (parseIsoDate(config.comparisonEnd) - parseIsoDate(config.comparisonStart))
       / DAY_MS,

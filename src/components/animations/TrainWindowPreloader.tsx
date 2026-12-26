@@ -1,16 +1,5 @@
 import * as React from 'react';
-import { motion, type Variants } from 'framer-motion';
-
-function makePathVariants(fillEnd?: number): Variants {
-  return {
-    hidden: fillEnd === undefined ? { pathLength: 0 } : { pathLength: 0, fillOpacity: 0 },
-    visible: fillEnd === undefined ? { pathLength: 1 } : { pathLength: 1, fillOpacity: fillEnd },
-  } as unknown as Variants;
-}
-
-const DRAW_STROKE = makePathVariants();
-const DRAW_LEAF = makePathVariants(0.16);
-const DRAW_BELL = makePathVariants(0.96);
+import { motion } from 'framer-motion';
 import type { Season } from '../../types/travel';
 import { useTravelReducedMotion } from './AmbientParticleCanvas';
 
@@ -21,8 +10,7 @@ export interface TrainWindowPreloaderProps {
   onFinish: () => void;
 }
 
-const DURATION = 4.8;
-const SERIF = '"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","Songti SC",serif';
+const DURATION = 3.4;
 
 function DistantWheel() {
   return (
@@ -290,140 +278,6 @@ function Landscape({ season, uid }: { season: Season; uid: string }) {
   );
 }
 
-const BELLS = [
-  [98, 55, -22],
-  [84, 69, -15],
-  [74, 85, -12],
-  [65, 104, -6],
-  [59, 124, 2],
-  [57, 144, 12],
-  [61, 163, 19],
-] as const;
-
-function OpeningTitle({ uid }: { uid: string }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.55, delay: 1.4 }}
-      style={{
-        position: 'absolute',
-        inset: 0,
-        display: 'grid',
-        placeItems: 'center',
-        background:
-          'radial-gradient(ellipse at 50% 51%,rgba(250,249,239,.96) 0%,rgba(248,248,237,.82) 35%,rgba(245,249,247,.19) 78%)',
-      }}
-    >
-      <svg
-        viewBox="0 0 720 252"
-        role="img"
-        aria-label="余白に咲くスズラン / Seichi-Junrei"
-        style={{ width: 'min(96%, 850px)', overflow: 'visible' }}
-      >
-        <defs>
-          <mask id={`${uid}-writing`} maskUnits="userSpaceOnUse" x="140" y="30" width="575" height="115">
-            <motion.path
-              d="M147 101H699"
-              fill="none"
-              stroke="#fff"
-              strokeWidth="94"
-              variants={DRAW_STROKE}
-              initial="hidden"
-              animate="visible"
-              transition={{ duration: 1.18, delay: 2.03, ease: 'easeInOut' }}
-            />
-          </mask>
-        </defs>
-
-        <g fill="none" stroke="#315f55" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <motion.path
-            d="M132 224C130 175 108 102 119 68C124 50 112 34 94 42C63 55 43 110 55 169"
-            variants={DRAW_STROKE}
-            initial="hidden"
-            animate="visible"
-            transition={{ duration: 1.14, delay: 1.5, ease: 'easeInOut' }}
-          />
-          <motion.path
-            d="M130 219C107 196 83 167 89 115C111 137 122 169 130 219ZM131 219C126 158 143 116 165 89C166 142 156 184 131 219Z"
-            variants={DRAW_LEAF}
-            initial="hidden"
-            animate="visible"
-            fill="#548a69"
-            transition={{ duration: 1.21, delay: 1.67 }}
-          />
-          <motion.path
-            d="M132 218Q144 151 158 111M127 211Q98 153 95 132"
-            strokeWidth="1.25"
-            variants={DRAW_STROKE}
-            initial="hidden"
-            animate="visible"
-            transition={{ duration: 0.72, delay: 2.03 }}
-          />
-          {BELLS.map(([x, y, rotation], index) => (
-            <g key={index} transform={`translate(${x} ${y}) rotate(${rotation})`}>
-              <motion.path
-                d="M-5 -9Q5 -12 8 -2M8 -2C-1 -1 1 9 -3 13Q0 17 4 14Q8 20 12 14Q16 17 20 13C15 8 17 -1 8 -2Z"
-                fill="#fffdf3"
-                variants={DRAW_BELL}
-                initial="hidden"
-                animate="visible"
-                transition={{ duration: 0.53, delay: 1.97 + index * 0.095 }}
-              />
-              <motion.path
-                d="M6 2Q3 7 4 11M11 2Q14 7 13 11"
-                strokeWidth="1.1"
-                variants={DRAW_STROKE}
-                initial="hidden"
-                animate="visible"
-                transition={{ duration: 0.3, delay: 2.32 + index * 0.09 }}
-              />
-            </g>
-          ))}
-          <motion.path
-            d="M173 153C292 158 475 146 661 152"
-            strokeWidth="1.3"
-            variants={DRAW_STROKE}
-            initial="hidden"
-            animate="visible"
-            transition={{ duration: 1.18, delay: 2.44, ease: 'easeInOut' }}
-          />
-        </g>
-
-        <text
-          x="423"
-          y="122"
-          textAnchor="middle"
-          fontFamily={SERIF}
-          fontWeight="500"
-          fontSize="48"
-          letterSpacing="4"
-          fill="#203f45"
-          mask={`url(#${uid}-writing)`}
-        >
-          余白に咲くスズラン
-        </text>
-
-        <motion.text
-          x="422"
-          y="192"
-          textAnchor="middle"
-          fontFamily="Georgia,serif"
-          fontSize="25"
-          fontStyle="italic"
-          letterSpacing="5"
-          fill="#365b5d"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.78, delay: 2.78 }}
-        >
-          Seichi-Junrei
-        </motion.text>
-      </svg>
-    </motion.div>
-  );
-}
-
 function Departure({
   season,
   reducedMotion,
@@ -474,7 +328,7 @@ function Departure({
     <dialog
       ref={dialog}
       data-sj-opening=""
-      aria-label="电车车窗开场"
+      aria-label="电车窗外的风景"
       onCancel={(event) => {
         event.preventDefault();
         finish();
@@ -526,7 +380,6 @@ function Departure({
           }}
         >
           <Landscape season={season} uid={uid} />
-          <OpeningTitle uid={uid} />
           <div
             style={{
               position: 'absolute',
@@ -578,7 +431,7 @@ function Departure({
             letterSpacing: '.04em',
           }}
         >
-          跳过开场 / Skip
+          跳过开场
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16">
             <path d="M3 3L10 8L3 13ZM12 3V13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
           </svg>

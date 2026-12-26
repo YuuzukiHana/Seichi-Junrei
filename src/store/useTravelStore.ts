@@ -7,12 +7,22 @@ import {
 } from '../data/pois/index';
 import { WINTER_DAYS } from '../data/winter/index';
 import { SUMMER_DAYS } from '../data/summer/index';
+import { SOYA_DAY, upgradeSoyaTemplate } from '../data/soya-route';
 import {
   compactSharePayload,
   decodeSharePayloadDetailed,
   getDecodedShareMetadata,
 } from '../utils/share';
 import { resolveThemeVariant } from '../types/theme';
+import {
+  dateTripDays,
+  isCalendarDate,
+  isTripStartDate,
+  isTripStartDates,
+  nextTripStartDate,
+  SAMPLE_START_DATES,
+  type TripStartDates,
+} from '../utils/tripDates';
 
 import type { CollectedStamp } from '../types/stamps';
 import type {
@@ -49,6 +59,7 @@ type TravelHistory = Pick<TravelStoreState, 'past' | 'future'>;
 type PersistedState = Pick<
   TravelStoreState,
   | 'season'
+  | 'tripStartDates'
   | 'timeOfDay'
   | 'reducedMotion'
   | 'preloaderSeen'
@@ -58,7 +69,7 @@ type PersistedState = Pick<
 
 type TravelData = Pick<
   TravelStoreState,
-  'season' | 'itineraries' | 'collectedStamps'
+  'season' | 'tripStartDates' | 'itineraries' | 'collectedStamps'
 >;
 
 type Guard<T> = (value: unknown) => value is T;
@@ -68,6 +79,33 @@ const DEFAULT_ITINERARIES: Itineraries = {
   winter: WINTER_DAYS,
   summer: SUMMER_DAYS,
 };
+
+function dateItineraries(days: Itineraries, starts: TripStartDates): Itineraries {
+  function withDates(season: Season): DayPlan[] {
+    const result = dateTripDays(days[season], starts[season]);
+    const index = SOYA_DAY - 1;
+    const current = DEFAULT_ITINERARIES[season][index];
+    if (current && result[index]?.day === SOYA_DAY) {
+      result[index] = upgradeSoyaTemplate(result[index], current);
+    }
+    return result;
+  }
+  return {
+    winter: withDates('winter'),
+    summer: withDates('summer'),
+  };
+}
+
+// History snapshots already store the complete route. Their Day 1 civil dates
+// keep date changes and route changes on the same undo/redo stack.
+function snapshotDates(days: Itineraries): TripStartDates {
+  const winter = days.winter[0]?.dateISO;
+  const summer = days.summer[0]?.dateISO;
+  return {
+    winter: isTripStartDate(winter) ? winter : SAMPLE_START_DATES.winter,
+    summer: isTripStartDate(summer) ? summer : SAMPLE_START_DATES.summer,
+  };
+}
 
 function deepClone<T>(value: T): T {
   if (typeof structuredClone === 'function') {
@@ -283,6 +321,7 @@ const isLuggageForwardingNote = objectSchema<LuggageForwardingNote>({
 const isDayPlan = objectSchema<DayPlan>({
   day: isDayNumber,
   season: isSeason,
+  dateISO: optional(isCalendarDate),
   dateLabel: isString,
   title: isString,
   subtitle: isString,
@@ -414,6 +453,7 @@ const isCompleteItineraries = objectSchema<Itineraries>({
 const isShareImportBackup = objectSchema<ShareImportBackup>({
   savedAt: isDateText,
   season: isSeason,
+  tripStartDates: optional(isTripStartDates),
   itineraries: isCompleteItineraries,
   collectedStamps: isStampBook,
 });
@@ -427,6 +467,7 @@ const isSharedItineraries = objectSchema<SharePayload['itineraries']>({
 const hasShareFields = objectSchema<SharePayload>({
   v: (value) => value === STATE_VERSION,
   season: isSeason,
+  tripStartDates: optional(isTripStartDates),
   itineraries: isSharedItineraries,
   stamps: arrayOf(isCollectedStamp),
 });
@@ -483,12 +524,17 @@ function createDefaultMapFilters(): MapFilterState {
 }
 
 function createDefaultPersistedState(): PersistedState {
+  const tripStartDates = {
+    winter: nextTripStartDate('winter'),
+    summer: nextTripStartDate('summer'),
+  };
   return {
     season: 'winter',
+    tripStartDates,
     timeOfDay: 'day',
     reducedMotion: false,
     preloaderSeen: false,
-    itineraries: deepClone(DEFAULT_ITINERARIES),
+    itineraries: dateItineraries(deepClone(DEFAULT_ITINERARIES), tripStartDates),
     collectedStamps: {},
   };
 }
@@ -497,6 +543,7 @@ function serializeState(state: PersistedState, pretty = false): string {
   const snapshot = {
     v: STATE_VERSION,
     season: state.season,
+    tripStartDates: state.tripStartDates,
     timeOfDay: state.timeOfDay,
     reducedMotion: state.reducedMotion,
     preloaderSeen: state.preloaderSeen,
@@ -564,7 +611,16 @@ function parsePersistedState(
     return fallback.itineraries[season];
   }
 
+  const itineraries = {
+    winter: readSeasonDays('winter'),
+    summer: readSeasonDays('summer'),
+  };
+  const tripStartDates = readField(
+    value['tripStartDates'], isTripStartDates, snapshotDates(itineraries), '出发日期',
+  );
+
   return {
+    tripStartDates,
     season: readField(
       value['season'],
       isSeason,
@@ -589,10 +645,8 @@ function parsePersistedState(
       fallback.preloaderSeen,
       '启动动画设置',
     ),
-    itineraries: {
-      winter: readSeasonDays('winter'),
-      summer: readSeasonDays('summer'),
-    },
+    // Keep old snapshots unmodified until the history anchor has been verified.
+    itineraries: source === 'storage' ? itineraries : dateItineraries(itineraries, tripStartDates),
     collectedStamps: readField(
       value['collectedStamps'],
       isStampBook,
@@ -1216,7 +1270,7 @@ function applyDayOrders(
   return true;
 }
 
-function buildSharedTravelData(payload: SharePayload): TravelData | null {
+function buildSharedTravelData(payload: SharePayload, currentDates: TripStartDates): TravelData | null {
   if (!isValidSharePayload(payload)) {
     return null;
   }
@@ -1241,9 +1295,11 @@ function buildSharedTravelData(payload: SharePayload): TravelData | null {
     collectedStamps[stamp.poiId] = { ...stamp };
   }
 
+  const tripStartDates = { ...(payload.tripStartDates ?? currentDates) };
   return {
     season: payload.season,
-    itineraries,
+    tripStartDates,
+    itineraries: dateItineraries(itineraries, tripStartDates),
     collectedStamps,
   };
 }
@@ -1261,6 +1317,7 @@ function sameSharedRoute(
     const second = right.itineraries[season];
 
     return (
+      left.tripStartDates?.[season] === right.tripStartDates?.[season] &&
       first.length === second.length &&
       first.every((day, index) => {
         const other = second[index];
@@ -1417,6 +1474,7 @@ export const useTravelStore = create<TravelStoreState>(
   (set, get): TravelStoreState => {
     const initialState = loadPersistedState();
     const initialHistory = loadHistory(initialState.itineraries);
+    initialState.itineraries = dateItineraries(initialState.itineraries, initialState.tripStartDates);
     const initialBackup = loadPreImportBackup();
 
     function editSeason(
@@ -1463,6 +1521,7 @@ export const useTravelStore = create<TravelStoreState>(
       const next: TravelStoreState = {
         ...state,
         season: travel.season,
+        tripStartDates: travel.tripStartDates,
         itineraries: travel.itineraries,
         collectedStamps: travel.collectedStamps,
         past: pushSnapshot(state.past, state.itineraries),
@@ -1484,7 +1543,7 @@ export const useTravelStore = create<TravelStoreState>(
     }
 
     function commitShareImport(payload: SharePayload): boolean {
-      const travel = buildSharedTravelData(payload);
+      const travel = buildSharedTravelData(payload, get().tripStartDates);
 
       if (travel === null) {
         return false;
@@ -1495,6 +1554,7 @@ export const useTravelStore = create<TravelStoreState>(
       const backup: ShareImportBackup = deepClone({
         savedAt: new Date().toISOString(),
         season: state.season,
+        tripStartDates: state.tripStartDates,
         itineraries: state.itineraries,
         collectedStamps: state.collectedStamps,
       });
@@ -1526,6 +1586,22 @@ export const useTravelStore = create<TravelStoreState>(
         currentDay: 1,
         progress: 0,
         speed: 1,
+      },
+
+      setTripStartDate(season, startDate) {
+        if (!isSeason(season) || !isTripStartDate(startDate)) return false;
+        const state = get();
+        if (state.tripStartDates[season] === startDate) return true;
+        set({
+          tripStartDates: { ...state.tripStartDates, [season]: startDate },
+          itineraries: {
+            ...state.itineraries,
+            [season]: dateTripDays(state.itineraries[season], startDate),
+          },
+          past: pushSnapshot(state.past, state.itineraries),
+          future: [],
+        });
+        return true;
       },
 
       setSeason(next) {
@@ -1798,7 +1874,7 @@ export const useTravelStore = create<TravelStoreState>(
             DEFAULT_ITINERARIES[season],
           );
 
-          days.splice(0, days.length, ...defaults);
+          days.splice(0, days.length, ...dateTripDays(defaults, get().tripStartDates[season]));
           return true;
         });
       },
@@ -1811,8 +1887,10 @@ export const useTravelStore = create<TravelStoreState>(
           return;
         }
 
+        const tripStartDates = snapshotDates(previous);
         set({
-          itineraries: previous,
+          tripStartDates,
+          itineraries: dateItineraries(previous, tripStartDates),
           past: state.past.slice(0, -1),
           future: pushSnapshot(state.future, state.itineraries),
         });
@@ -1826,8 +1904,10 @@ export const useTravelStore = create<TravelStoreState>(
           return;
         }
 
+        const tripStartDates = snapshotDates(next);
         set({
-          itineraries: next,
+          tripStartDates,
+          itineraries: dateItineraries(next, tripStartDates),
           past: pushSnapshot(state.past, state.itineraries),
           future: state.future.slice(0, -1),
         });
@@ -2135,9 +2215,11 @@ export const useTravelStore = create<TravelStoreState>(
           return false;
         }
 
+        const tripStartDates = backup.tripStartDates ?? snapshotDates(backup.itineraries);
         const restored: TravelData = deepClone({
           season: backup.season,
-          itineraries: backup.itineraries,
+          tripStartDates,
+          itineraries: dateItineraries(backup.itineraries, tripStartDates),
           collectedStamps: backup.collectedStamps,
         });
 

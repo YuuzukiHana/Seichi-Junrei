@@ -1,5 +1,7 @@
 import * as React from 'react';
 import type { Season } from '@/types/travel';
+import { useTravelStore } from '@/store/useTravelStore';
+import { tripYearLabel } from '@/utils/tripDates';
 
 export type ToolboxModalId =
   | 'outframe-studio'
@@ -166,8 +168,8 @@ export const TOOLBOX_GROUPS: readonly ToolboxGroupMeta[] = [
       {
         id: 'festivals',
         icon: '✨',
-        title: '89 作品星座 & 2027 节庆日历',
-        subtitle: '冬夏 35 场雪祭/花火大会精确对齐 2027-01-22 / 07-18 行程',
+        title: '89 作品星座 & 节庆日历',
+        subtitle: '对照雪祭、花火和花期资料，按当届公告校准行程日期',
       },
     ],
   },
@@ -216,6 +218,7 @@ export function ToolboxDrawer({
   onSelectTool,
   onOpenCommandPalette,
 }: ToolboxDrawerProps) {
+  const start = useTravelStore((state) => state.tripStartDates[season]);
   const [filterText, setFilterText] = React.useState('');
   const [activeGroup, setActiveGroup] = React.useState<string>('all');
   const closeBtnRef = React.useRef<HTMLButtonElement>(null);
@@ -271,7 +274,7 @@ export function ToolboxDrawer({
         <header className="sj-toolbox-head">
           <div>
             <span className="sj-toolbox-eyebrow">
-              SEICHI TOOLBOX · {season === 'winter' ? '2027 冬季篇' : '2027 夏季篇'} · 19 项工具按需加载
+              SEICHI TOOLBOX · {tripYearLabel(start)} {season === 'winter' ? '冬季篇' : '夏季篇'} · 19 项工具按需加载
             </span>
             <h2>巡礼百宝箱</h2>
           </div>

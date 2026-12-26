@@ -55,7 +55,7 @@
   background: var(--accent-soft);
   border: 1px solid var(--border-dashed);
   color: var(--accent-primary);
-  font-family: 'Shippori Mincho', 'Noto Serif JP', serif;
+  font-family: 'Shippori Mincho', var(--font-ja-serif);
   font-size: 15px;
   font-weight: 700;
   flex-shrink: 0;
@@ -68,16 +68,17 @@
 }
 
 .sj-brand__title {
-  font-family: 'Shippori Mincho', 'Noto Serif JP', serif;
+  font-family: var(--font-serif);
   font-size: 15px;
   font-weight: 700;
+  line-height: 1.35;
   letter-spacing: 0.06em;
   color: var(--ink-primary);
   white-space: nowrap;
 }
 
 .sj-brand__sub {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.08em;
   color: var(--ink-muted);
@@ -130,7 +131,7 @@
 }
 
 .sj-nav-tab__badge {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   padding: 1px 6px;
   border-radius: 999px;
@@ -234,7 +235,7 @@ html[data-theme='summer-night'] .sj-btn--primary {
 }
 
 .sj-kbd {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   padding: 1px 5px;
   border-radius: 5px;
@@ -447,7 +448,7 @@ html[data-theme='summer-night'] .sj-btn--primary {
 
 .sj-toolbox-eyebrow {
   display: block;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -456,7 +457,7 @@ html[data-theme='summer-night'] .sj-btn--primary {
 
 .sj-toolbox-head h2 {
   margin: 4px 0 0;
-  font-family: 'Shippori Mincho', 'Noto Serif JP', serif;
+  font-family: var(--font-serif);
   font-size: 22px;
   color: var(--ink-primary);
 }
@@ -679,6 +680,47 @@ html[data-theme='summer-night'] .sj-pill.is-active {
 }
 
 /* Compact desktop navigation */
+@media (min-width: 769px) and (max-width: 1080px) {
+  .sj-topbar .sj-nav-tab {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+
+  .sj-brand { padding-right: 0; gap: 6px; }
+  .sj-brand__title { font-size: 14px; }
+}
+
+@media (min-width: 769px) and (max-width: 991px) {
+  .sj-brand__crest { display: none; }
+  .sj-topbar .sj-topbar__controls > .sj-btn:has(svg) {
+    width: 40px;
+    font-size: 0;
+    gap: 0;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 850px) {
+  .sj-topbar__inner { flex-wrap: wrap; }
+  .sj-topbar .sj-primary-nav { order: 3; flex-basis: 100%; justify-content: center; }
+}
+
+@media (min-width: 769px) and (max-width: 1280px) {
+  .sj-topbar__inner {
+    padding-inline: 0;
+    gap: 8px;
+  }
+
+  .sj-primary-nav,
+  .sj-topbar__controls {
+    gap: 4px;
+  }
+
+  .sj-nav-tab,
+  .sj-topbar__controls > .sj-btn {
+    padding-inline: clamp(6px, calc(2.5vw - 19px), 12px);
+  }
+}
+
 @media (max-width: 1120px) {
   .sj-brand__sub,
   .sj-kbd {
@@ -708,28 +750,18 @@ html[data-theme='summer-night'] .sj-pill.is-active {
     display: none !important;
   }
 
+  /* The app shell already accounts for the left and right safe areas. */
   .sj-topbar__inner {
-    padding: 6px 12px;
-    padding-left: max(12px, env(safe-area-inset-left, 0px));
-    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding: 5px 0;
     gap: 6px;
-    flex-wrap: wrap;
   }
 
-  /*
-   * The crest and title can stack inside the brand button when the night
-   * controls occupy more horizontal space. Both remain visible and operable.
-   */
   .sj-brand {
-    flex: 1 1 90px;
-    max-width: max-content;
+    flex: 0 1 auto;
     min-width: 44px;
     padding: 0;
     gap: 2px 6px;
-    flex-wrap: wrap;
-    align-content: center;
-    justify-content: center;
-    text-align: center;
+    justify-content: flex-start;
   }
 
   .sj-brand__text {
@@ -739,8 +771,7 @@ html[data-theme='summer-night'] .sj-pill.is-active {
 
   .sj-brand__title {
     font-size: 14px;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
   }
 
   .sj-brand__crest {
@@ -753,7 +784,6 @@ html[data-theme='summer-night'] .sj-pill.is-active {
     min-width: 0;
     max-width: 100%;
     margin-inline-start: auto;
-    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 6px;
   }
@@ -844,13 +874,10 @@ html[data-theme='summer-night'] .sj-pill.is-active {
 /* Compact phone widths including 390px and 430px. */
 @media (max-width: 480px) {
   .sj-topbar__inner {
-    padding-left: max(8px, env(safe-area-inset-left, 0px));
-    padding-right: max(8px, env(safe-area-inset-right, 0px));
     gap: 4px;
   }
 
   .sj-brand {
-    flex-basis: 82px;
     column-gap: 4px;
   }
 
@@ -873,15 +900,27 @@ html[data-theme='summer-night'] .sj-pill.is-active {
   }
 }
 
-/* The 360px layout retains the complete night-mode control group. */
+@media (max-width: 430px) {
+  html[data-theme$='-night'] .sj-brand__crest {
+    display: none;
+  }
+}
+
+/* Keep the title and every tap target when the extra OLED control appears. */
 @media (max-width: 380px) {
-  .sj-brand {
-    flex-basis: 76px;
+  .sj-brand__crest {
+    display: none;
   }
 
   .sj-brand__title {
     font-size: 12px;
-    letter-spacing: 0.03em;
+    letter-spacing: 0;
+  }
+
+  html[data-theme$='-night'] .sj-topbar [data-action='open-outframe-standalone'] {
+    width: 44px;
+    font-size: 0;
+    gap: 0;
   }
 
   .sj-toolbox-head {
@@ -896,6 +935,29 @@ html[data-theme='summer-night'] .sj-pill.is-active {
   .sj-tool-card {
     gap: 9px;
     padding: 12px;
+  }
+}
+
+@media (max-width: 349px) {
+  .sj-topbar {
+    margin-inline: -6px;
+  }
+
+  .sj-topbar__inner,
+  .sj-topbar__controls {
+    gap: 3px;
+  }
+
+  .sj-topbar [data-action='open-outframe-standalone'] {
+    width: 44px;
+    font-size: 0;
+    gap: 0;
+  }
+
+  .sj-topbar__controls > .sj-btn--oled {
+    width: 44px;
+    padding-inline: 0;
+    font-size: 11px;
   }
 }
 

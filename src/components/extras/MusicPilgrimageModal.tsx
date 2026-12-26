@@ -1,6 +1,8 @@
 import * as React from 'react';
 import type { Season, Spot } from '@/types/travel';
 import type { CollectedStamp } from '@/types/stamps';
+import { useTravelStore } from '@/store/useTravelStore';
+import { tripYearLabel } from '@/utils/tripDates';
 
 export interface MusicPilgrimageModalProps {
   isOpen: boolean;
@@ -1499,6 +1501,7 @@ function MusicPilgrimageContent({
   onSelectPoi,
   onAddSpotToDay,
 }: MusicPilgrimageModalProps) {
+  const start = useTravelStore((state) => state.tripStartDates[season]);
   const uid = React.useId();
   const dialogRef = React.useRef<HTMLDialogElement>(null);
   const closeButtonRef = React.useRef<HTMLButtonElement>(null);
@@ -1808,7 +1811,7 @@ function MusicPilgrimageContent({
                 <div className="mpm-eyebrow">
                   <span id={`${uid}-brand`}>神椿・夜鹿・可惜夜</span>
                   <span className="mpm-season">
-                    2027 {SEASON_LABELS[season]}
+                    {tripYearLabel(start)} {SEASON_LABELS[season]}
                   </span>
                 </div>
                 <h2 id={`${uid}-title`}>音乐圣地巡礼专馆</h2>
@@ -1914,7 +1917,7 @@ function MusicPilgrimageContent({
           <div className="mpm-intro">
             <div className="mpm-artist-heading">
               <h3>{artist.title}</h3>
-              <p>{artist.subtitle}</p>
+              <p lang="ja">{artist.subtitle}</p>
             </div>
 
             <ProgressMeter
@@ -1950,7 +1953,7 @@ function MusicPilgrimageContent({
                 >
                   <option value="">全部曲目</option>
                   {YORUSHIKA_SONGS.map((track) => (
-                    <option key={track} value={track}>
+                    <option key={track} value={track} lang="ja">
                       {track}
                     </option>
                   ))}

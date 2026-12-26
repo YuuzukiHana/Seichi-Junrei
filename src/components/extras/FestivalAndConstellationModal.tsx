@@ -10,6 +10,10 @@ import type {
   WorkTag,
 } from '@/types/travel';
 import { REGION_META } from '@/types/travel';
+import { useTravelStore } from '@/store/useTravelStore';
+import {
+  referenceTripDays, SAMPLE_START_DATES, tripDateAt, tripDateLabel, tripRangeLabel,
+} from '@/utils/tripDates';
 import { CANONICAL_WORK_LIST } from '@/data/work-ids';
 import {
   CITY_CROSSINGS,
@@ -17,7 +21,6 @@ import {
   SEASONAL_FESTIVALS,
   SEASON_CALENDAR,
   SEASON_DAY_COUNT,
-  formatSeasonDate,
   formatSeasonDay,
   getFestivalDays,
   isSeasonDay,
@@ -346,7 +349,7 @@ function dayRuns(days: number[]): Array<[number, number]> {
 }
 
 function daySummary(days: number[]): string {
-  if (days.length === 0) return '本季无场次';
+  if (days.length === 0) return '待核对';
 
   const runs = dayRuns(days);
   if (runs.length > 2) return `${days.length} 天 · ${runs.length} 段`;
@@ -767,7 +770,7 @@ function ConstellationSvg({
         })}
       </g>
 
-      <g role="group" aria-label="83 部作品的环形星列">
+      <g role="group" aria-label={`${CANONICAL_WORK_LIST.length} 部作品的环形星列`}>
         {TRAVEL_STARS.map((star, index) => {
           const work = ctx.db.byWork.get(star.workId);
           if (!work) return null;
@@ -1395,9 +1398,18 @@ function FestivalGantt({
   const chartHeight = rows.length * rowHeight;
   const barY = compact ? 39 : 25;
   const labelSize = width < 310 ? 11 : 12.5;
-  const firstMonthDays = 32 - SEASON_CALENDAR[season].startDate;
-  const boundary = left + firstMonthDays * step;
-  const firstMonth = SEASON_CALENDAR[season].startMonth;
+  const start = useTravelStore((state) => state.tripStartDates[season]);
+  const months = React.useMemo(() => {
+    const segments: { first: number; month: number; length: number }[] = [];
+    for (const day of ALL_DAYS) {
+      const month = Number(tripDateAt(start, day).slice(5, 7));
+      const current = segments[segments.length - 1];
+      if (current && current.month === month) current.length += 1;
+      else segments.push({ first: day, month, length: 1 });
+    }
+    return segments;
+  }, [start]);
+  const monthBoundaries = new Set(months.slice(1).map((month) => month.first));
 
   const center = (day: number) => left + (day - 0.5) * step;
 
@@ -1425,7 +1437,7 @@ function FestivalGantt({
         width="100%"
         height="66"
         role="img"
-        aria-label={`${SEASON_CALENDAR[season].dateLabel}，Day 01 至 Day 30`}
+        aria-label={`${tripRangeLabel(start)}，Day 01 至 Day 30`}
       >
         <rect width={width} height="66" fill="#10283d" />
         {!compact && (
@@ -1440,41 +1452,15 @@ function FestivalGantt({
           </text>
         )}
 
-        <rect
-          x={left}
-          y="5"
-          width={firstMonthDays * step}
-          height="18"
-          rx="4"
-          fill="#25445e"
-        />
-        <rect
-          x={boundary}
-          y="5"
-          width={(SEASON_DAY_COUNT - firstMonthDays) * step}
-          height="18"
-          rx="4"
-          fill="#285451"
-        />
-
-        <text
-          x={left + (firstMonthDays * step) / 2}
-          y="18"
-          fontSize="10.5"
-          textAnchor="middle"
-          fill="#cce7f9"
-        >
-          {firstMonth} 月
-        </text>
-        <text
-          x={boundary + ((SEASON_DAY_COUNT - firstMonthDays) * step) / 2}
-          y="18"
-          fontSize="10.5"
-          textAnchor="middle"
-          fill="#c0ecdf"
-        >
-          {firstMonth + 1} 月
-        </text>
+        {months.map(({ first, month, length }, index) => (
+          <g key={first}>
+            <rect x={left + (first - 1) * step} y="5" width={length * step} height="18" rx="4"
+              fill={index % 2 ? '#285451' : '#25445e'} />
+            <text x={left + (first - 1 + length / 2) * step} y="18" fontSize="10.5" textAnchor="middle" fill="#cce7f9">
+              {month}{length * step >= 30 ? ' 月' : ''}
+            </text>
+          </g>
+        ))}
 
         {ALL_DAYS.map((day) => {
           const active = day === highlightedDay;
@@ -1586,15 +1572,15 @@ function FestivalGantt({
                       x2={left + (day - 1) * step}
                       y1={barY - 9}
                       y2={barY + 9}
-                      stroke={day === firstMonthDays + 1 ? '#bbddea' : '#93b7cb'}
+                      stroke={monthBoundaries.has(day) ? '#bbddea' : '#93b7cb'}
                       strokeOpacity={
-                        day === firstMonthDays + 1
+                        monthBoundaries.has(day)
                           ? 0.65
                           : day % 5 === 1
                             ? 0.35
                             : 0.12
                       }
-                      strokeWidth={day === firstMonthDays + 1 ? 1.2 : 0.7}
+                      strokeWidth={monthBoundaries.has(day) ? 1.2 : 0.7}
                     />
                   ))}
 
@@ -1686,6 +1672,7 @@ function DateCalibration({
   onApply: (days: number[] | null) => void;
 }) {
   const [draft, setDraft] = React.useState<number[]>(row.days);
+  const start = useTravelStore((state) => state.tripStartDates[row.event.season]);
   const detailsRef = React.useRef<HTMLDetailsElement>(null);
 
   function commit(days: number[] | null) {
@@ -1729,11 +1716,11 @@ function DateCalibration({
             type="button"
             key={day}
             aria-pressed={draft.includes(day)}
-            aria-label={`${formatSeasonDay(day)}，${formatSeasonDate(row.event.season, day)}`}
+            aria-label={`${formatSeasonDay(day)}，${tripDateLabel(start, day)}`}
             onClick={() => toggle(day)}
           >
             <strong>{String(day).padStart(2, '0')}</strong>
-            <span>{formatSeasonDate(row.event.season, day)}</span>
+            <span>{tripDateAt(start, day).slice(5).replace('-', '/')}</span>
           </button>
         ))}
       </div>
@@ -1770,6 +1757,7 @@ function FestivalView({
   onJump: (day: number) => void;
 }) {
   const [preview, setPreview] = React.useState<Season>(ctx.season);
+  const start = useTravelStore((state) => state.tripStartDates[preview]);
   const [eventId, setEventId] = React.useState<string | null>(null);
   const [chosenDay, setChosenDay] = React.useState<number | null>(null);
   const [adjustments, setAdjustments] = React.useState<
@@ -1786,18 +1774,17 @@ function FestivalView({
     return SEASONAL_FESTIVALS.filter(
       (event) => event.season === preview,
     ).map((event) => {
-      const custom = adjustments[event.id];
-      const days = custom ?? getFestivalDays(event);
+      const custom = adjustments[start + ':' + event.id];
+      const days = custom ?? referenceTripDays(preview, start, getFestivalDays(event));
+      const [referenceAnchor] = referenceTripDays(preview, start, [event.anchorDay]);
       return {
         event,
         days,
         adjusted: custom !== undefined,
-        anchor: days.includes(event.anchorDay)
-          ? event.anchorDay
-          : days[0] ?? event.anchorDay,
+        anchor: days.includes(referenceAnchor) ? referenceAnchor : days[0] ?? planDay,
       };
     });
-  }, [preview, adjustments]);
+  }, [preview, adjustments, start, planDay]);
 
   const active =
     rows.find((row) => row.event.id === eventId) ??
@@ -1835,7 +1822,7 @@ function FestivalView({
           row.days.includes(target),
       )
     : [];
-  const criticalCount = rows.filter((row) => row.event.critical).length;
+  const criticalCount = rows.filter((row) => row.days.length && row.event.critical).length;
   const sourceUrl = safeExternalUrl(activeEvent.officialUrl);
   const relatedSpots = resolveSpots(ctx.db, activeEvent.linkedPoiIds);
 
@@ -1865,9 +1852,9 @@ function FestivalView({
     setAdjustments((previous) => {
       const next = { ...previous };
       if (days === null) {
-        delete next[id];
+        delete next[start + ':' + id];
       } else {
-        next[id] = Array.from(new Set(days))
+        next[start + ':' + id] = Array.from(new Set(days))
           .filter(isSeasonDay)
           .sort((a, b) => a - b);
       }
@@ -1887,7 +1874,7 @@ function FestivalView({
         <div className="fcm-pane-heading">
           <div>
             <span className="fcm-eyebrow">SEASONAL WINDOWS</span>
-            <h3>{SEASON_CALENDAR[preview].dateLabel}</h3>
+            <h3>{tripRangeLabel(start)}</h3>
           </div>
           <div className="fcm-season-switch" aria-label="查看季节">
             {(['winter', 'summer'] as const).map((season) => (
@@ -1905,7 +1892,7 @@ function FestivalView({
 
         <div className="fcm-calendar-stats">
           <span>
-            <strong>{rows.length}</strong> 个窗口
+            <strong>{rows.filter((row) => row.days.length > 0).length} / {rows.length}</strong> 个窗口有日期
           </span>
           <span>
             <strong>{criticalCount}</strong> 项优先锁定
@@ -1928,8 +1915,14 @@ function FestivalView({
         <p className="fcm-dark-note">
           {previewingOtherSeason
             ? `正在对照${SEASON_CALENDAR[preview].nameZh}。当前主行程为${SEASON_CALENDAR[ctx.season].nameZh}，跨季预览不会改动行程。`
-            : `${formatSeasonDay(planDay)} · ${formatSeasonDate(preview, planDay)} 有 ${currentDayWindows.length} 个候选窗口，其中 ${criticalAtCurrentDay.length} 项需优先确认。`}
+            : `${formatSeasonDay(planDay)} · ${tripDateLabel(start, planDay)} 有 ${currentDayWindows.length} 个候选窗口，其中 ${criticalAtCurrentDay.length} 项需优先确认。`}
         </p>
+        {start !== SAMPLE_START_DATES[preview] && (
+          <p className="fcm-dark-note">
+            参考行程为 {tripRangeLabel(SAMPLE_START_DATES[preview])}。只标出与参考资料日期重叠的窗口。
+            其他届次请点选活动，按当届公告校准。空白不代表停办。
+          </p>
+        )}
 
         <FestivalGantt
           rows={rows}
@@ -1986,9 +1979,9 @@ function FestivalView({
             <span>推荐时间带</span>
             <strong>{daySummary(active.days)}</strong>
           </div>
-          <p>{activeEvent.dateWindow}</p>
+          <p>参考行程资料 · {activeEvent.dateWindow}</p>
           {active.adjusted && (
-            <p>甘特条和跳转日期已按本次选择更新。</p>
+            <p>时间带和跳转日期已按本次选择更新。</p>
           )}
           {!active.adjusted && activeEvent.kind === 'edition' && (
             <p>历史届次用于对照，未来出行请核对新一届信息。</p>
@@ -2001,6 +1994,7 @@ function FestivalView({
           <strong>
             {activeEvent.critical ? '◆ 调动前先确认' : '换日会有什么影响'}
           </strong>
+          {start !== SAMPLE_START_DATES[preview] && <p>下列日期和 Day 编号均沿用参考行程。</p>}
           <p>{activeEvent.lockWarning}</p>
         </div>
 
@@ -2018,7 +2012,7 @@ function FestivalView({
         )}
 
         <DateCalibration
-          key={`${activeEvent.id}-${active.adjusted ? 'custom' : 'base'}-${active.days.join('-')}`}
+          key={`${start}-${activeEvent.id}-${active.adjusted ? 'custom' : 'base'}-${active.days.join('-')}`}
           row={active}
           onApply={calibrate}
         />
@@ -2035,7 +2029,7 @@ function FestivalView({
               >
                 {active.days.map((day) => (
                   <option key={day} value={day}>
-                    {formatSeasonDay(day)} · {formatSeasonDate(preview, day)}
+                    {formatSeasonDay(day)} · {tripDateLabel(start, day)}
                     {day === active.anchor ? ' · 推荐' : ''}
                     {!previewingOtherSeason && day === ctx.day
                       ? ' · 当前'
@@ -2066,7 +2060,7 @@ function FestivalView({
                   onClick={() => onJump(target)}
                 >
                   跳到 {formatSeasonDay(target)} ·{' '}
-                  {formatSeasonDate(preview, target)}
+                  {tripDateLabel(start, target)}
                 </button>
                 <p className="fcm-subtle">
                   {currentInWindow
@@ -2078,7 +2072,7 @@ function FestivalView({
           </div>
         ) : (
           <p className="fcm-empty">
-            本季时间轴内没有选中的场次。可以重新校准日期。
+            所选行程暂无匹配日期。请按当届公告校准后再跳转。
           </p>
         )}
 
@@ -3069,6 +3063,7 @@ function ModalContents({
   onAddSpotToDay,
   onJumpToDay,
 }: FestivalAndConstellationModalProps) {
+  const start = useTravelStore((state) => state.tripStartDates[season]);
   const [tab, setTab] = React.useState<ModalTab>(initialTab);
   const [submitted, setSubmitted] = React.useState<Set<string>>(
     () => new Set<string>(),
@@ -3285,12 +3280,12 @@ function ModalContents({
                 {SEASON_CALENDAR[season].nameZh} ·{' '}
                 {formatSeasonDay(selectedDay)}
                 {isSeasonDay(selectedDay) &&
-                  ` · ${formatSeasonDate(season, selectedDay)}`}
+                  ` · ${tripDateLabel(start, selectedDay)}`}
               </strong>
             </div>
             <h2 id={titleId}>
               {tab === 'constellation'
-                ? '83 部作品 · 同城圣地连刷星座图谱'
+                ? `${CANONICAL_WORK_LIST.length} 部作品 · 同城圣地连刷星座图谱`
                 : '冬 / 夏 60 天节庆・花期・限定窗口防错位日历'}
             </h2>
           </div>

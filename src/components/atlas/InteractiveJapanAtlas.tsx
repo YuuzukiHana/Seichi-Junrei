@@ -420,7 +420,7 @@ export function InteractiveJapanAtlas({
       <style>{ATLAS_CSS}</style>
       <header className="ja-heading">
         <div>
-          <div className="ja-kicker">ATLAS　/　02　 ·　 北緯 31° — 45°</div>
+          <div className="ja-kicker">ATLAS　/　02　 ·　 <span lang="ja">北緯</span> 31° — 45°</div>
           <h2 id={titleId}>沿着列岛，选一站</h2>
         </div>
         <p>在地图上停一停，看看沿线的风景。<br />点选地名，翻到对应的旅行日。</p>
@@ -483,11 +483,11 @@ export function InteractiveJapanAtlas({
               <Compass />
               <OceanSketch />
             </g>
-            <g className="ja-sea-text">
+            <g className="ja-sea-text" lang="ja">
               <text x="282" y="212" textAnchor="middle">日　本　海</text>
               <text x="642" y="531" textAnchor="middle">太　平　洋</text>
             </g>
-            <g className="ja-coordinate">
+            <g className="ja-coordinate" lang="ja">
               <text x="606" y="36">宗谷岬</text>
               <path d="M599 32H586L580 41" fill="none" stroke="currentColor" />
               <text x="580" y="212">函館</text>
@@ -573,7 +573,7 @@ export function InteractiveJapanAtlas({
               ))}
             </g>
 
-            <g transform="translate(514 679)" className="ja-coordinate">
+            <g transform="translate(514 679)" className="ja-coordinate" lang="ja">
               <path d="M0 0H35" className="ja-rail" fill="none" />
               <text x="43" y="5">鉄道</text>
               <path d="M103 0H138" className="ja-ferry" fill="none" />
@@ -663,7 +663,7 @@ export function InteractiveJapanAtlas({
 
 const ATLAS_CSS = `
 .ja-atlas{
-  --ja-serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK SC","Songti SC",SimSun,serif;
+  --ja-serif:var(--font-serif);
   position:relative;isolation:isolate;width:100%;max-width:100%;min-width:0;
   color:var(--ink-primary);padding:clamp(22px,4vw,58px) 0;
   container-type:inline-size;overflow-wrap:anywhere
@@ -671,7 +671,7 @@ const ATLAS_CSS = `
 .ja-atlas *{box-sizing:border-box}
 .ja-heading{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:24px}
 .ja-kicker,.ja-index-header,.ja-japanese,.ja-cities h4 span{
-  font:500 10px/1.6 Georgia,"Yu Mincho",serif;letter-spacing:.17em;color:var(--accent-primary)
+  font:500 10px/1.6 Georgia,var(--font-serif);letter-spacing:.17em;color:var(--accent-primary)
 }
 .ja-heading h2{font:500 clamp(25px,3.3vw,42px)/1.5 var(--ja-serif);letter-spacing:.13em;margin:7px 0 0}
 .ja-heading p{font-size:13px;line-height:1.9;margin:0;color:var(--ink-secondary)}
@@ -681,14 +681,14 @@ const ATLAS_CSS = `
 .ja-map{display:block;width:100%;height:auto;color:var(--accent-primary);overflow:visible}
 .ja-corner{position:absolute;left:3px;top:3px;color:var(--accent-primary);opacity:.6;pointer-events:none}
 .ja-corner-end{left:auto;top:auto;right:3px;bottom:3px}
-.ja-coordinate{fill:currentColor;color:var(--ink-secondary);font:14px Georgia,"Yu Mincho",serif;letter-spacing:1.5px;opacity:.78}
+.ja-coordinate{fill:currentColor;color:var(--ink-secondary);font:14px Georgia,var(--font-serif);letter-spacing:1.5px;opacity:.78}
 .ja-drawing{color:var(--accent-primary);opacity:.58}
-.ja-sea-text{fill:currentColor;color:var(--ink-secondary);font:17px var(--ja-serif);letter-spacing:5px;opacity:.6}
+.ja-sea-text{fill:currentColor;color:var(--ink-secondary);font:17px var(--font-serif);letter-spacing:5px;opacity:.6}
 .ja-region{cursor:pointer;outline:none;touch-action:manipulation}
 .ja-ink{transition:transform .35s cubic-bezier(.17,.73,.31,1)}
 .ja-region.ja-active .ja-ink{transform:translateY(-6px)}
 .ja-label-box{fill:var(--bg-elevated);stroke:var(--border-dashed);stroke-width:1.2;transition:fill .23s}
-.ja-label-text{font:500 24px var(--ja-serif);letter-spacing:2px;fill:var(--ink-primary);pointer-events:none}
+.ja-label-text{font:500 24px var(--font-serif);letter-spacing:2px;fill:var(--ink-primary);pointer-events:none}
 .ja-leader{stroke:var(--ink-secondary);stroke-width:1.1;opacity:.76}
 .ja-active .ja-label-box{fill:var(--accent-primary);stroke:var(--accent-primary)}
 .ja-active .ja-label-text{fill:var(--bg-elevated)}

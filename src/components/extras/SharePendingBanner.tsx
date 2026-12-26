@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useTravelStore } from '@/store/useTravelStore';
 import type { PendingShareImport } from '@/types/store';
+import { tripRangeLabel } from '@/utils/tripDates';
 
 function formatTimestamp(iso: string): string {
   try {
@@ -99,6 +100,11 @@ function PendingSharePreview({
           {pendingShareImport.noteCount} 条备注）
         </strong>
 
+        <p>
+          {pendingShareImport.payload.tripStartDates
+            ? `冬季 ${tripRangeLabel(pendingShareImport.payload.tripStartDates.winter)} · 夏季 ${tripRangeLabel(pendingShareImport.payload.tripStartDates.summer)}`
+            : '这份旧版分享没有出发日，导入后沿用你的冬夏日期。'}
+        </p>
         <p>
           当前你本地的行程、备注与撤销历史均保持安全未改动。确认导入前会自动保存一份可恢复备份。
         </p>

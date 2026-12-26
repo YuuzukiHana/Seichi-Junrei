@@ -1,4 +1,5 @@
 import type { Spot } from '../types/travel';
+import { getSoyaBusGeometry, SOYA } from '../data/soya-route';
 import type { TspOptimizationResult } from '../types/store';
 
 const EARTH_RADIUS_KM = 6371;
@@ -80,6 +81,16 @@ export function haversineKm(
 }
 
 function distanceBetween(a: Spot, b: Spot): number {
+  const road = getSoyaBusGeometry(a, b);
+  if (road) {
+    let distance = 0;
+    for (let i = 1; i < road.length; i++) {
+      const [fromLat, fromLng] = road[i - 1]!;
+      const [toLat, toLng] = road[i]!;
+      distance += haversineKm(fromLat, fromLng, toLat, toLng);
+    }
+    return distance;
+  }
   return haversineKm(a.lat, a.lng, b.lat, b.lng);
 }
 
@@ -329,7 +340,9 @@ function buildRouteCandidates(
     km: distanceOfValidOrder(ids, poiMap),
   };
 
-  if (count < 2) {
+  // The scheduled bus must return after the stop at the cape. Do not reverse
+  // this day or collect both town stops first to save straight-line distance.
+  if (count < 2 || (ids.includes(SOYA.cape) && ids.includes(SOYA.returnStop))) {
     return {
       original,
       choices: [original],

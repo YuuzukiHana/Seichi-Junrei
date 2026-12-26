@@ -1359,7 +1359,7 @@ function GuideBook({
                         href={selectedShop.tabelogSearchUrl}
                         className="sgm-jump"
                       >
-                        <span>食べログ搜索</span>
+                        <span><span lang="ja">食べログ</span>搜索</span>
                       </ExternalLink>
                     </div>
 
@@ -1677,10 +1677,8 @@ const GOURMET_GUIDE_STYLES = `
   --sgm-red-soft: var(--sgm-pale);
   --sgm-red-line: var(--sgm-red);
   --sgm-green: var(--success-color, var(--sgm-accent));
-  --sgm-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC",
-    "STSong", "SimSun", "Yu Mincho", serif;
-  --sgm-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei",
-    "Hiragino Sans GB", system-ui, sans-serif;
+  --sgm-serif: var(--font-serif);
+  --sgm-sans: var(--font-sans);
   --sgm-numbers: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   position: fixed;
   inset: 0;
@@ -2497,7 +2495,7 @@ const GOURMET_GUIDE_STYLES = `
 .seichi-gourmet-modal .sgm-ja {
   margin-top: 6px;
   color: var(--sgm-muted);
-  font-family: var(--sgm-serif);
+  font-family: var(--font-ja-serif);
   font-size: 14px;
   line-height: 1.65;
   letter-spacing: 0.045em;

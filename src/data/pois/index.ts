@@ -5,7 +5,7 @@ import { CHUBU_POIS } from './chubu';
 import { KANSAI_POIS } from './kansai';
 import { CHUGOKU_SHIKOKU_POIS } from './chugoku-shikoku';
 import { KYUSHU_POIS } from './kyushu';
-import { HOKKAIDO_POIS } from './hokkaido';
+import { HOKKAIDO_POIS, SOYA_TRANSIT_POIS } from './hokkaido';
 import { DEEP_ANIME_EXPANSION_POIS } from './expansion-deep-anime';
 import { OCEAN_AND_KYODAI_POIS } from './expansion-ocean-kyodai';
 import { CULTURE_AND_CAMPUS_POIS } from './expansion-culture-campus';
@@ -37,7 +37,7 @@ export {
 export type { CoLocatedSpotInfo } from './entity-dedup';
 
 /**
- * 严格保持原有 247 个基础 POI 及既定扩库顺序不变，仅在末尾按固定顺序追加 7 套实证扩库（共 500 条记录）。
+ * 保留既有 500 条记录的顺序，稚内至宗谷岬交通点在末尾追加。
  */
 export const ALL_POIS: Spot[] = [
   ...KANTO_POIS,
@@ -54,9 +54,10 @@ export const ALL_POIS: Spot[] = [
   ...HIDDEN_GEMS_POIS,
   ...MUSEUMS_AND_LIGHTHOUSES_POIS,
   ...MUSIC_PILGRIMAGE_POIS,
+  ...SOYA_TRANSIT_POIS,
 ];
 
-/** 按物理实体去重后的 489 处独立地点（隐藏 11 条同实体兼容别名，同时 ALL_POIS 与 POI_MAP 保留全部旧 ID 兼容历史存档与分享码）。 */
+/** 按物理实体去重，隐藏 11 条同实体兼容别名，保留全部旧 ID 兼容历史存档与分享码。 */
 export const PRIMARY_ENTITY_POIS: Spot[] = ALL_POIS.filter(
   (spot) => !isAliasPoiId(spot.id)
 );

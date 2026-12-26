@@ -42,6 +42,7 @@ import {
   triggerLightHaptic,
   isAndroidNativeApp,
   registerAndroidBackHandler,
+  saveAndroidFile,
 } from '@/utils/nativeBridge';
 
 export interface OutFrameStudioModalProps {
@@ -2837,6 +2838,12 @@ function StudioSession({
       const parent = dialog.current;
 
       if (revision !== exportRevision.current || !parent?.open) return;
+
+      if (isAndroidNativeApp()) {
+        const message = await saveAndroidFile(file.filename, file.blob);
+        if (revision === exportRevision.current && parent.open) report(message);
+        return;
+      }
 
       downloadFile(file, parent);
 

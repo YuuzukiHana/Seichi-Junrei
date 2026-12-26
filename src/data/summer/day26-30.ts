@@ -1,4 +1,5 @@
 import type { DayPlan } from '@/types/travel';
+import { soyaBudget, soyaStops, soyaTransfers } from '../soya-route';
 
 // 一位成人独行，住宿按整间含税总额计，铁路、巴士和渡轮按成人单程票计。
 // 出租车及观光包车使用整车费用，宅急便按一件行李的完整运费计。
@@ -361,30 +362,18 @@ export const SUMMER_DAYS_26_30: DayPlan[] = [
     day: 28,
     season: 'summer',
     dateLabel: '8月14日',
-    title: '宗谷岬，六月二十四日的风',
-    subtitle: '宗谷本线北上 → 日本最北端之地碑 → 《铃兰》背风草坡终章 → 稚内港',
+    title: '稚内往返宗谷岬 · 两部小说的最北端',
+    subtitle: '《铃兰盛放于余白》与《含羞草的告白》· 从稚内站前到日本最北端之地碑',
     region: 'hokkaido',
     baseCity: '稚内',
     trainLivery: 'hokuto-hokkaido',
-    paceSummary:
-      '上午从旭川乘特急宗谷北上，午间抵达稚内。先把行李交给连住酒店，再换宗谷巴士前往宗谷岬。按确认过的返程公交时间选择长短两条散步路线，傍晚回稚内港核对明早的登船入口。',
-    weatherSeasonalNote:
-      '宗谷岬即使在8月也可能有强风、低云与海雾，体感温度明显低于旭川。准备防风外套和能固定的帽子。故事中的6月24日与实际到访日期相隔近两个月，八月的草坡以夏草和当季野花为主。',
+    paceSummary: '旭川 09:00 乘特急宗谷号，12:42 抵达稚内。站前 1 号乘车处 13:30 出发，14:20 到宗谷岬。15:20 回程，16:18 返回稚内。取行李后步行到渡轮总站，核对明早船班。',
+    weatherSeasonalNote: '海风、低云和海雾可能突然加重。带防风外套，低能见度时留在开放步道和纪念碑周边。班次为参考，出行前请复核当天公告。',
     spots: [
-      {
-        poiId: 'poi-hokkaido-soya-cape',
-        timeSlot: '14:15–16:35',
-        stayMinutes: 140,
-        highlight:
-          '站在日本最北端之地碑的白色三角轮廓旁，先看一会儿鄂霍次克海方向的水色。沿公开步道走到能避开正面海风的草坡边。《铃兰》写到6月24日，这次抵达是8月14日。给两张照片之间留出一页空白，记下风的方向、草的颜色和当时能听见的声音。',
-        mealOrDessertNote:
-          '旭川出发前早餐700日元，宗谷号车上午餐便当1300日元，岬角热饮300日元，回稚内吃海鲜定食2500日元。全天餐饮合计4800日元。',
-        customNote:
-          '14:15先完成纪念碑与背风方向的核心巡礼。确认较晚返程巴士后再延长停留至16:35。拍摄野花使用步道边缘视角，不踩草坡、不挖取铃兰，也不将八月的其他白花误认作故事日期的花期。',
-      },
+      ...soyaStops('summer'),
       {
         poiId: 'poi-hokkaido-wakkanai-ferry',
-        timeSlot: '18:35–18:55',
+        timeSlot: '16:53–17:13',
         stayMinutes: 20,
         highlight:
           '沿稚内港外围走到Heartland Ferry渡轮总站，辨认次日清晨的步行旅客入口、候船区域与通往酒店的道路。海峡另一侧的礼文岛与利尻岛，留给明天的第一艘船。',
@@ -406,68 +395,13 @@ export const SUMMER_DAYS_26_30: DayPlan[] = [
         note:
           '08:30前后进入车站，带好指定席车票与午餐便当，提前核实宗谷本线全线运行状态。',
       },
-      {
-        from: '旭川站',
-        to: '稚内站',
-        mode: 'limited-express',
-        lineName: 'JR宗谷本线 特急宗谷',
-        durationMin: 220,
-        costJpy: 9500,
-        passCovered: true,
-        reservationRequired: true,
-        note:
-          '按一位成人普通车指定席单程计。目标09:00前后从旭川出发、12:40前后抵达稚内。经名寄、音威子府与幌延北上，车上完成午餐并核对宗谷巴士接续。',
-      },
+      ...soyaTransfers(true),
       {
         from: '稚内站',
-        to: '稚内萨菲尔酒店',
-        mode: 'walk',
-        lineName: '稚内站至北防波堤方向步行线',
-        durationMin: 8,
-        costJpy: 0,
-        passCovered: false,
-        note:
-          '抵达后直接将过夜行李交给酒店前台，随身只带防风衣、饮水和摄影用品。',
-      },
-      {
-        from: '稚内萨菲尔酒店',
-        to: '稚内站前巴士总站',
-        mode: 'walk',
-        lineName: '酒店至KITAcolor巴士总站步行线',
-        durationMin: 8,
-        costJpy: 0,
-        passCovered: false,
-        note:
-          '目标13:05前回到巴士总站，在窗口确认往返车次、返程站牌以及当日最后一班可用车辆。',
-      },
-      {
-        from: '稚内站前巴士总站',
-        to: '宗谷岬',
-        mode: 'bus',
-        lineName: '宗谷巴士 天北宗谷岬线',
-        durationMin: 50,
-        costJpy: 1500,
-        passCovered: false,
-        note:
-          '优先选择13:20前后出发、14:10前后抵达的班次。按一位成人去程单程票1500日元计，登车前确认回城班次。',
-      },
-      {
-        from: '宗谷岬',
-        to: '稚内站前巴士总站',
-        mode: 'bus',
-        lineName: '宗谷巴士 天北宗谷岬线 稚内方向',
-        durationMin: 50,
-        costJpy: 1500,
-        passCovered: false,
-        note:
-          '按一位成人回程单程票1500日元计。长线散步以确认16:50–17:25之间有可用返程车为前提。若只有14:55前后的早回程车，则14:40结束巡礼并提前候车。',
-      },
-      {
-        from: '稚内站前巴士总站',
         to: '稚内渡轮总站',
         mode: 'walk',
         lineName: '稚内港步行通道',
-        durationMin: 15,
+        durationMin: 18,
         costJpy: 0,
         passCovered: false,
         note:
@@ -493,12 +427,10 @@ export const SUMMER_DAYS_26_30: DayPlan[] = [
       priceRangeJpy: '15000–28000日元／整间·晚（单人全包口径，双人同行可平摊房费）',
       estimatedNightJpy: 26000,
       bookingTip:
-        '盂兰盆节及离岛旺季连续预订8月14日、15日两晚，一位成人独住的整间含税预算26000日元。选择可取消的同房型，确认清晨05:00可离开酒店、返航延误后的晚归手续及行李保管安排。',
+        '离岛旺季预订稚内连续两晚，一位成人独住的整间含税预算26000日元。选择可取消的同房型，确认清晨05:00可离开酒店、返航延误后的晚归手续及行李保管安排。',
     },
-    dayPlanB:
-      '宗谷号晚点错过午后巴士时，先查下一班可以完成往返的组合。没有安全返程班次时，向当地出租车公司询问整车往返报价，或留在稚内站与港区室内活动。岬角强风时取消草坡段，在安全位置完成纪念碑巡礼。翌日离岛出现停航预警时，当晚联系船公司、两岛司机和酒店确认改签及取消条件。',
-    // 整间住宿26000 + 交通12500 + 餐饮4800，宗谷岬与港区公开区域免票。
-    estimatedDailyCostJpy: 43300,
+    dayPlanB: '错过 13:30 班次先确认能否完成往返。16:12 晚班要到 20:16 才回城，末班去程无法当天返回。预订了次日早船时不要直接改到次日上午。遇停运或大风改走稚内站与室内设施。',
+    estimatedDailyCostJpy: soyaBudget(26000, 4800),
   },
   {
     day: 29,

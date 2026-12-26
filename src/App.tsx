@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Camera, ChevronDown, Luggage, Moon, Search, Sun } from 'lucide-react';
 import {
   AmbientParticleCanvas,
   ScrollTrainTrack,
@@ -7,6 +8,7 @@ import {
   useTravelReducedMotion,
 } from '@/components/animations';
 import { HeroAtlasView } from '@/components/views/HeroAtlasView';
+import { HomeMap, type HomeMapHandle } from '@/components/views/HomeMap';
 import { MobileBottomDock } from '@/components/mobile/MobileBottomDock';
 import { TodayGlanceCard } from '@/components/mobile/TodayGlanceCard';
 import { SharePendingBanner } from '@/components/extras/SharePendingBanner';
@@ -188,9 +190,9 @@ const PilgrimageQuizModal = lazyRetryable(() =>
 );
 
 const NAV_TABS: readonly { id: ViewId; label: string }[] = [
-  { id: 'hero-atlas', label: '全境总览' },
-  { id: 'itinerary-studio', label: '30日行程' },
-  { id: 'works-wall', label: '89部作品' },
+  { id: 'hero-atlas', label: '巡礼地图' },
+  { id: 'itinerary-studio', label: '行程计划' },
+  { id: 'works-wall', label: '作品索引' },
   { id: 'suzuran-feature', label: '铃兰特辑' },
   { id: 'collections', label: '主题收藏' },
   { id: 'stamps-logistics', label: '朱印与白皮书' },
@@ -230,7 +232,7 @@ export default function App() {
   const selectedDay = useTravelStore((s) => s.selectedDay);
   const selectedPoiId = useTravelStore((s) => s.selectedPoiId);
   const reducedMotionSetting = useTravelStore((s) => s.reducedMotion);
-  const preloaderSeen = useTravelStore((s) => s.preloaderSeen);
+  const tripStartDates = useTravelStore((s) => s.tripStartDates);
   const transitioning = useTravelStore((s) => s.transitioning);
   const itineraries = useTravelStore((s) => s.itineraries);
   const collectedStamps = useTravelStore((s) => s.collectedStamps);
@@ -241,7 +243,6 @@ export default function App() {
   const setSelectedDay = useTravelStore((s) => s.setSelectedDay);
   const setSelectedPoiId = useTravelStore((s) => s.setSelectedPoiId);
   const jumpToRegionItinerary = useTravelStore((s) => s.jumpToRegionItinerary);
-  const markPreloaderSeen = useTravelStore((s) => s.markPreloaderSeen);
   const clearTransition = useTravelStore((s) => s.clearTransition);
   const addSpotToDay = useTravelStore((s) => s.addSpotToDay);
   const collectStamp = useTravelStore((s) => s.collectStamp);
@@ -249,7 +250,26 @@ export default function App() {
 
   const effectiveReducedMotion = useTravelReducedMotion(reducedMotionSetting);
 
-  const [preloaderOpen, setPreloaderOpen] = React.useState<boolean>(() => !preloaderSeen);
+  // Show the train once per visit, including for readers of the previous opening.
+  // A reload after a service worker update should go straight back to the map.
+  const [preloaderOpen, setPreloaderOpen] = React.useState(() => {
+    if (effectiveReducedMotion) return false;
+    try {
+      return sessionStorage.getItem('sj.train-window.v2') !== 'seen';
+    } catch {
+      return true;
+    }
+  });
+  const finishOpening = React.useCallback(() => {
+    setPreloaderOpen(false);
+    try {
+      sessionStorage.setItem('sj.train-window.v2', 'seen');
+    } catch {
+      // A storage restriction must never block entry.
+    }
+    useTravelStore.getState().markPreloaderSeen();
+  }, []);
+  const homeRef = React.useRef<HomeMapHandle>(null);
   const [commandOpen, setCommandOpen] = React.useState(false);
   const [toolboxOpen, setToolboxOpen] = React.useState(false);
   const [activeTool, setActiveTool] = React.useState<ToolboxModalId | null>(null);
@@ -301,6 +321,7 @@ export default function App() {
       return buildShareUrl({
         v: 1,
         season,
+        tripStartDates,
         itineraries: {
           winter: serializeSeason('winter'),
           summer: serializeSeason('summer'),
@@ -308,9 +329,24 @@ export default function App() {
         stamps: Object.values(collectedStamps),
       });
     } catch {
-      return typeof window !== 'undefined' ? window.location.href : '';
+      // 编码失败时仅分享文案，避免转发本机地址或先前导入的行程。
+      return '';
     }
-  }, [activeTool, season, itineraries, collectedStamps]);
+  }, [activeTool, season, itineraries, collectedStamps, tripStartDates]);
+
+  // Confirm that an Android update really mounted a usable itinerary before
+  // the native host retires the fallback bundle. Never run the bridge on web.
+  React.useEffect(() => {
+    if (import.meta.env.VITE_APP_TARGET !== 'android' || !activeDayPlan) return;
+    const frame = requestAnimationFrame(() => {
+      void import('@capacitor/core').then(({ Capacitor, registerPlugin }) => {
+        if (Capacitor.getPlatform() === 'android') {
+          return registerPlugin<{ ready(): Promise<void> }>('SeichiUpdates').ready();
+        }
+      }).catch(() => { /* Older native hosts still use their bundled files. */ });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [!!activeDayPlan]);
 
   /* Sync OLED night attribute + native status bar */
   React.useEffect(() => {
@@ -363,7 +399,9 @@ export default function App() {
   /* Global Ctrl+K / Cmd+K shortcut */
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        if (document.querySelector('dialog[open]')) return;
         event.preventDefault();
         setCommandOpen((prev) => !prev);
       }
@@ -505,15 +543,12 @@ export default function App() {
         reducedMotion={effectiveReducedMotion}
       />
 
-      {/* Cinematic Opening Train Window Preloader */}
+      {/* Optional train-window view */}
       <TrainWindowPreloader
         open={preloaderOpen}
         season={season}
         reducedMotion={effectiveReducedMotion}
-        onFinish={() => {
-          setPreloaderOpen(false);
-          markPreloaderSeen();
-        }}
+        onFinish={finishOpening}
       />
 
       {/* Season / Day-Night Switch Curtain */}
@@ -537,7 +572,7 @@ export default function App() {
             </span>
             <span className="sj-brand__text">
               <span className="sj-brand__title">日本圣地巡礼</span>
-              <span className="sj-brand__sub">SEICHI JUNREI · 2027</span>
+              <span className="sj-brand__sub">SEICHI JUNREI</span>
             </span>
           </button>
 
@@ -594,7 +629,7 @@ export default function App() {
                 toggleTimeOfDay();
               }}
             >
-              {timeOfDay === 'day' ? '☀️ 日' : '🌙 夜'}
+              {timeOfDay === 'day' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
             </button>
 
             {timeOfDay === 'night' && (
@@ -609,14 +644,16 @@ export default function App() {
               </button>
             )}
 
-            <button
-              type="button"
-              className="sj-btn sj-btn--subtle sj-desktop-only"
-              onClick={() => setCommandOpen(true)}
-            >
-              <span>搜地点</span>
-              <kbd className="sj-kbd">⌘K</kbd>
-            </button>
+            {activeView !== 'hero-atlas' && (
+              <button
+                type="button"
+                className="sj-btn sj-btn--subtle sj-desktop-only"
+                onClick={() => setCommandOpen(true)}
+              >
+                <Search size={16} aria-hidden="true" />
+                <span>搜索</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -625,7 +662,7 @@ export default function App() {
               title="打开圣地巡礼贴图出框画（2,748 张贴图，支持搜索和简单调色）"
               onClick={handleOpenOutFrameStandalone}
             >
-              🖼️ 出框画
+              <Camera size={16} aria-hidden="true" /> 出框画
             </button>
 
             <button
@@ -636,7 +673,7 @@ export default function App() {
                 setToolboxOpen(true);
               }}
             >
-              🧰 百宝箱
+              <Luggage size={16} aria-hidden="true" /> 百宝箱
             </button>
           </div>
         </div>
@@ -650,7 +687,23 @@ export default function App() {
         {activeView === 'hero-atlas' && (
           <>
             {activeDayPlan && (
-              <div className="sj-today-wrap">
+              <HomeMap
+                ref={homeRef}
+                activeDay={activeDayPlan}
+                onSearch={() => setCommandOpen(true)}
+                onOpenStampModal={setStampSpot}
+                onOpenOutFrameModal={handleOpenOutFrameForSpot}
+                onOpenItinerary={() => handleSelectView('itinerary-studio')}
+                onOpenWorks={() => handleSelectView('works-wall')}
+                onOpenOutFrame={handleOpenOutFrameStandalone}
+              />
+            )}
+            {activeDayPlan && (
+              <details className="sj-today-wrap sj-day-info">
+                <summary>
+                  <span><Luggage size={17} aria-hidden="true" /> 当天出行信息</span>
+                  <span>首站导航、打车与住宿 <ChevronDown size={16} aria-hidden="true" /></span>
+                </summary>
                 <TodayGlanceCard
                   season={season}
                   timeOfDay={timeOfDay}
@@ -671,7 +724,7 @@ export default function App() {
                   onOpenQuickRide={() => setActiveTool('quick-ride')}
                   onOpenSurvival={() => setActiveTool('survival')}
                 />
-              </div>
+              </details>
             )}
             <HeroAtlasView
               onReplayPreloader={() => setPreloaderOpen(true)}
@@ -715,9 +768,9 @@ export default function App() {
       <footer className="sj-footer">
         <div className="sj-footer__inner">
           <span>
-            Seichi-Junrei · 2027 冬夏 60 日日本动漫圣地巡礼与经典远行手账（89 部作品 · 500 条收录点位）
+            Seichi-Junrei · 冬夏两季各 30 天的巡礼路线（89 部作品 · 500 处地点）
           </span>
-          <span>本地离线优先存储 · 零云端照片上传 · 按 ⌘K 速查全库</span>
+          <span>照片仅在本机处理 · Ctrl / ⌘ + K 快速搜索</span>
         </div>
       </footer>
 
@@ -796,6 +849,9 @@ export default function App() {
               open={commandOpen}
               onClose={() => setCommandOpen(false)}
               onOpenTool={handleOpenToolFromCommand}
+              onLocateSpot={activeView === 'hero-atlas'
+                ? (spot) => homeRef.current?.focusSpot(spot)
+                : undefined}
               onOpenStampModal={(spot) => {
                 setCommandOpen(false);
                 setStampSpot(spot);

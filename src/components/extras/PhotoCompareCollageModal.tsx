@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isAndroidNativeApp, saveAndroidFile } from '../../utils/nativeBridge';
 import { createPortal } from 'react-dom';
 import { REGION_META, REGION_ORDER } from '../../types/travel';
 import type { Spot } from '../../types/travel';
@@ -2110,25 +2111,30 @@ function renderCollage(
   }
 }
 
-async function downloadCollage(plate: Plate): Promise<void> {
+async function downloadCollage(plate: Plate): Promise<string> {
   const canvas = document.createElement('canvas');
   let objectUrl: string | null = null;
 
   try {
     renderCollage(canvas, plate, EXPORT_SCALE);
 
+    const filename = `seichi-compare-${plate.spot.id}.png`;
+    const native = isAndroidNativeApp();
     let href: string;
-    if (typeof canvas.toBlob === 'function' && typeof URL.createObjectURL === 'function') {
+    if (typeof canvas.toBlob === 'function' && (native || typeof URL.createObjectURL === 'function')) {
       const blob = await new Promise<Blob | null>((resolve) => {
         canvas.toBlob(resolve, 'image/png');
       });
       if (blob && blob.size > 0) {
+        if (native) return saveAndroidFile(filename, blob);
         objectUrl = URL.createObjectURL(blob);
         href = objectUrl;
       } else {
+        if (native) throw new Error('未能生成拼图，请检查设备可用内存。');
         href = canvas.toDataURL('image/png');
       }
     } else {
+      if (native) throw new Error('请更新 Android 系统 WebView 后重试。');
       href = canvas.toDataURL('image/png');
     }
 
@@ -2136,7 +2142,7 @@ async function downloadCollage(plate: Plate): Promise<void> {
 
     const anchor = document.createElement('a');
     anchor.href = href;
-    anchor.download = `seichi-compare-${plate.spot.id}.png`;
+    anchor.download = filename;
     anchor.rel = 'noopener';
     anchor.style.display = 'none';
     document.body.appendChild(anchor);
@@ -2146,6 +2152,7 @@ async function downloadCollage(plate: Plate): Promise<void> {
     } finally {
       anchor.remove();
     }
+    return 'PNG 已生成，已请求浏览器下载。';
   } finally {
     canvas.width = 0;
     canvas.height = 0;
@@ -2682,17 +2689,18 @@ function CollageEditor({
     setFeedback(null);
 
     try {
-      await downloadCollage(plate);
+      const message = await downloadCollage(plate);
       if (mounted.current) {
         setFeedback({
-          text: 'PNG 已生成，已请求浏览器下载。',
+          text: message,
           error: false,
         });
       }
-    } catch {
+    } catch (error) {
       if (mounted.current) {
         setFeedback({
-          text: '高清拼图生成失败。请确认浏览器允许下载，并检查设备可用内存。',
+          text: isAndroidNativeApp() && error instanceof Error
+            ? error.message : '高清拼图生成失败。请确认浏览器允许下载，并检查设备可用内存。',
           error: true,
         });
       }

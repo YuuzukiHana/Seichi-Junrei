@@ -26,7 +26,7 @@ async function stubExternalNetwork(page: Page) {
   await page.route(/fonts\.googleapis\.com/, (route) =>
     route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
   );
-  await page.route(/fonts\.gstatic\.com|basemaps\.cartocdn\.com/, (route) =>
+  await page.route(/fonts\.gstatic\.com|tile\.openstreetmap\.org/, (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: TRANSPARENT_PNG }),
   );
 }
@@ -57,10 +57,12 @@ function attachRuntimeGuards(page: Page) {
 }
 
 async function dismissPreloaderIfVisible(page: Page) {
-  const skipBtn = page.getByRole('button', { name: /跳过|进入|Skip/i }).first();
-  if (await skipBtn.isVisible({ timeout: 2500 }).catch(() => false)) {
-    await skipBtn.click();
+  await page.locator('.sj-topbar').waitFor({ state: 'attached' });
+  const opening = page.locator('dialog[data-sj-opening]');
+  if (await opening.isVisible()) {
+    await opening.getByRole('button', { name: '跳过开场' }).click();
   }
+  await expect(opening).toBeHidden();
 }
 
 async function assertNoHorizontalOverflow(page: Page, label: string) {
@@ -76,6 +78,91 @@ async function assertNoHorizontalOverflow(page: Page, label: string) {
 
 test.describe('Seichi-Junrei 可重复双端 UI 回归与性能基线（隔离 Service Worker）', () => {
   test.use({ serviceWorkers: 'block' });
+  test('开屏只有车窗风景，跳过直达首页地图，改期后跨年、刷新与两季独立', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await stubExternalNetwork(page);
+    const errors = attachRuntimeGuards(page);
+    await page.goto('./', { waitUntil: 'domcontentloaded' });
+    const opening = page.locator('dialog[data-sj-opening]');
+    await expect(opening).toBeVisible();
+    await expect(opening).not.toContainText(/铃兰|余白|スズラン|すずらん/);
+    await opening.getByRole('button', { name: '跳过开场' }).click();
+    await expect(page.locator('.hm-map .leaflet-container')).toBeInViewport({ ratio: 0.65 });
+    await expect(page.locator('.hm-board')).toHaveAttribute('data-home-scope', 'day');
+    await page.getByRole('button', { name: '全部地点', exact: true }).click();
+    await expect(page.locator('.hm-board')).toHaveAttribute('data-home-scope', 'all');
+    await page.getByRole('button', { name: '当日路线', exact: true }).click();
+    await page.locator('.hm-guide').click();
+    await page.getByRole('button', { name: /按自己的日期出发/ }).click();
+    await page.locator('.hm-sheet input').fill('2031-12-31');
+    await page.getByRole('button', { name: '应用出发日期' }).click();
+    await page.getByRole('button', { name: '地图下一天' }).click();
+    await expect(page.locator('.hm-calendar time')).toHaveAttribute('datetime', '2032-01-01');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.hm-home')).toBeVisible();
+    await expect(opening).toHaveCount(0);
+    await page.locator('.hm-day-select select').selectOption('1');
+    await expect(page.locator('.hm-calendar time')).toHaveAttribute('datetime', '2031-12-31');
+    await page.getByRole('group', { name: '冬夏双季切换' }).getByRole('button', { name: '夏' }).click();
+    await expect(page.locator('.hm-place')).toContainText('夏季');
+    await expect(page.locator('.hm-calendar time')).not.toHaveAttribute('datetime', '2031-12-31');
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.failedLocalResponses).toEqual([]);
+  });
+
+  test('手机搜索宗谷岬直达第 28 天，核对两部作品、导航、时刻表和换季后的港口', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const errors = attachRuntimeGuards(page);
+    await stubExternalNetwork(page);
+    await page.goto('./', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.hm-home')).toBeVisible();
+    await expect(page.locator('dialog[data-sj-opening]')).toHaveCount(0);
+    await page.locator('.hm-search').click();
+    await page.getByLabel('搜索圣地、作品、日程、命令和官方门户').fill('宗谷岬');
+    await page.locator('.tcp-row[data-group="spots"] .tcp-primary').filter({ hasText: '日本最北端之地碑' }).first().click();
+    await expect(page.locator('.hm-day-select select')).toHaveValue('28');
+    const card = page.locator('.hm-map .scm-card');
+    await expect(card).toContainText('铃兰盛放于余白');
+    await expect(card).toContainText('含羞草的告白');
+    await expect(card.getByRole('link', { name: /Google Maps/ })).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps/);
+    await expect(card.getByRole('button', { name: /出框画/ })).toBeVisible();
+    await page.locator('.hm-recenter').click();
+    await expect(page.locator('.hm-stop')).toHaveCount(4);
+    await page.locator('.hm-plan .soya-open').click();
+    await expect(page.locator('.soya-dialog')).toBeVisible();
+    await expect(page.locator('.soya-dialog tr[data-selected="true"]')).toHaveText(['13:3014:20', '15:2016:18']);
+    await assertNoHorizontalOverflow(page, 'mobile-soya');
+    await page.getByRole('button', { name: '关闭时刻表' }).click();
+    await page.getByRole('group', { name: '冬夏双季切换' }).getByRole('button', { name: '夏' }).click();
+    await page.locator('.hm-day-select select').selectOption('28');
+    await expect(page.locator('.hm-stop')).toHaveCount(5);
+    await expect(page.locator('.hm-stop').last()).toContainText('稚内港');
+    await page.locator('.hm-stop').first().click();
+    await expect(card).toContainText('1 号乘车处');
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.failedLocalResponses).toEqual([]);
+  });
+
+  test('两部作品都能直达稚内往返路线，街道服务不可达仍可查站点、班次与详情', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await stubExternalNetwork(page);
+    await page.route(/tile\.openstreetmap\.org/, (route) => route.abort());
+    await page.goto('./', { waitUntil: 'domcontentloaded' });
+    await dismissPreloaderIfVisible(page);
+    for (const work of ['suzuran', 'mimosa-no-kokuhaku']) {
+      await page.locator('.sj-primary-nav [data-view="works-wall"]').click();
+      await page.locator('[data-work-id="' + work + '"] .soya-link').click();
+      await expect(page.locator('.hm-day-select select')).toHaveValue('28');
+      await expect(page.locator('.hm-map')).toContainText('重试街道图');
+      await expect(page.locator('.hm-plan .soya-open')).toBeVisible();
+    }
+    await page.locator('.hm-stop').nth(1).click();
+    await page.locator('.hm-map .scm-card').getByRole('button', { name: /查看完整详情/ }).click();
+    await expect(page.locator('.jt-studio .soya-open')).toBeAttached();
+    await expect(page.locator('.jt-day-cover')).toContainText('宗谷岬');
+  });
+
   test('PC 1440x900 完整主流程：6 大视图、四态主题+OLED、百宝箱、Ctrl+K、今日首站与零出示卡', async ({
     page,
   }) => {

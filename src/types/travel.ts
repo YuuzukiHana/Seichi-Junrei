@@ -222,6 +222,8 @@ export interface LuggageForwardingNote {
 export interface DayPlan {
   day: number;
   season: Season;
+  /** Local civil date in Japan. Absent on undated templates and legacy plans. */
+  dateISO?: string;
   dateLabel: string;
   title: string;
   subtitle: string;

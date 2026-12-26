@@ -1,3 +1,5 @@
+import { getSoyaBusGeometry } from '../data/soya-route';
+import { isAndroidNativeApp, saveAndroidFile } from './nativeBridge';
 import type {
   DayPlan,
   DaySpotItem,
@@ -169,6 +171,9 @@ export function generateItineraryKml(
   for (const day of sortedDays) {
     const label = `第${day.day}天 · ${day.dateLabel} · ${day.title}`;
     const coordinates: string[] = [];
+    let previous: Spot | undefined;
+    let number = 0;
+    let soya = false;
 
     xml.push(
       '<Folder>',
@@ -189,7 +194,14 @@ export function generateItineraryKml(
 
       const coordinate = `${spot.lng},${spot.lat},0`;
 
+      const path = previous && getSoyaBusGeometry(previous, spot);
+      if (path) {
+        soya = true;
+        for (const [lat, lng] of path.slice(1, -1)) coordinates.push(`${lng},${lat},0`);
+      }
       coordinates.push(coordinate);
+      previous = spot;
+      number++;
 
       const category = Object.prototype.hasOwnProperty.call(
         CATEGORY_PINS,
@@ -198,7 +210,7 @@ export function generateItineraryKml(
         ? spot.category
         : 'transit';
 
-      const name = `${coordinates.length}. ${spot.nameZh}（${spot.nameJa}）`;
+      const name = `${number}. ${spot.nameZh}（${spot.nameJa}）`;
 
       xml.push(
         '<Placemark>',
@@ -216,6 +228,7 @@ export function generateItineraryKml(
         '<Placemark>',
         `<name>第${day.day}天 · 路线</name>`,
         '<styleUrl>#daily-route</styleUrl>',
+        ...(soya ? ['<description>稚内至宗谷岬为线路示意。基于北海道 HODA 宗谷巴士（Jorudan）站点与日本国土交通省 N13-24 道路加工，CC BY 4.0 https://creativecommons.org/licenses/by/4.0/</description>'] : []),
         '<LineString>',
         '<tessellate>1</tessellate>',
         '<altitudeMode>clampToGround</altitudeMode>',
@@ -237,7 +250,7 @@ export function downloadKmlFile(
   season: Season,
   days: DayPlan[],
   poiMap: Record<string, Spot>,
-): void {
+): void | Promise<string> {
   if (
     typeof document === 'undefined' ||
     typeof Blob === 'undefined' ||
@@ -253,12 +266,14 @@ export function downloadKmlFile(
     type: 'application/vnd.google-earth.kml+xml;charset=utf-8',
   });
 
+  const filename = `seichi-junrei-${season}-30days.kml`;
+  if (isAndroidNativeApp()) return saveAndroidFile(filename, blob);
   const anchor = document.createElement('a');
   const objectUrl = URL.createObjectURL(blob);
 
   try {
     anchor.href = objectUrl;
-    anchor.download = `seichi-junrei-${season}-30days.kml`;
+    anchor.download = filename;
     anchor.style.display = 'none';
 
     document.body.appendChild(anchor);

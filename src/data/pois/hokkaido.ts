@@ -1,8 +1,9 @@
+import { SOYA } from '../soya-route';
 import type { Spot, SpotWorkRef } from '../../types/travel';
 import type { StampDesignId } from '../../types/stamps';
 import { CANONICAL_WORKS } from '../work-ids';
 
-// 北海道共 25 个独立地图节点。
+// 北海道原有 25 个地图节点。稚内与宗谷岬另在表尾追加 3 个交通节点。
 // 前八项的 ID、章节、故事日期及原文引句逐项对应 suzuran-extract.json。
 // 旅行设施、船班及冬季道路资料核验于 2026-12-26。
 type HokkaidoStamp = Extract<
@@ -36,7 +37,7 @@ function workRef(workId: string): SpotWorkRef {
 function hokkaido(input: HokkaidoInput): Spot {
   const { works = [], ...data } = input;
   const isSuzuran = works.includes('suzuran');
-  if (isSuzuran !== Boolean(data.suzuranMeta)) {
+  if (data.category !== 'transit' && isSuzuran !== Boolean(data.suzuranMeta)) {
     throw new Error(`Suzuran metadata mismatch: ${data.id}`);
   }
   return {
@@ -267,27 +268,27 @@ export const HOKKAIDO_POIS: Spot[] = [
     },
   }),
   hokkaido({
-    id: 'poi-hokkaido-soya-cape',
-    nameZh: '稚内 & 宗谷岬（日本最北端之地碑与背风草坡）',
-    nameJa: '稚内・宗谷岬（日本最北端の地の碑）',
+    id: SOYA.cape,
+    nameZh: '宗谷岬 · 日本最北端之地碑',
+    nameJa: '宗谷岬・日本最北端の地の碑',
     city: '稚内市',
     lat: 45.522914,
     lng: 141.936583,
     category: 'suzuran',
     secondaryCategories: ['nature', 'pilgrimage'],
     specialThemes: ['suzuran'],
-    works: ['suzuran'],
-    animeScene: '六月二十四日，遥独自搭巴士到宗谷岬。白色三角碑旁的草地被海风压低，她坐在画面左侧，为另一个人留出右边的整片空地。',
-    bestTime: '6月下旬上午，预留半天应对海雾和阵雨。冬季只在天气与巴士运行稳定时前往。',
-    access: '札幌乘JR特急宗谷约5小时10分钟至稚内站，换宗谷巴士天北宗谷岬线约50分钟至宗谷岬。建议稚内住宿一晚。',
+    works: ['suzuran', 'mimosa-no-kokuhaku'],
+    animeScene: '《铃兰盛放于余白》中，遥在六月二十四日独自来到宗谷岬，在照片右边为诗音留出空位。《含羞草的告白》第五卷中，咲马和汐也在北海道修学旅行期间来到这片海角。',
+    bestTime: '13:30 稚内出发，14:20 抵达。碑前拍照 40 分钟，15:05 走回站牌，15:20 上车，16:18 回稚内。',
+    access: '稚内站前 1 号乘车处搭天北宗谷岬线，坐到宗谷岬下车，预留 5 分钟步行。宗谷站离海角尚有一段距离，请勿提前下车。',
     openingHours: '纪念碑与公共观景区域全天开放，公共交通和周边店铺按季节营业。',
     closedDays: '景区无固定休息日，冬季吹雪、道路封闭或能见度过低时可能无法到达。',
     tips: '先在站牌记录返回稚内的班次。巴士成人单程约1,600日元，纪念往返票约2,880日元。标本记载为宗谷郡，草坡属于文学意象，勿离开步道采花或寻找采集点。',
     planB: '高风雪时留在稚内，参观北防波堤圆顶、稚内站建筑与室内展馆；道路恢复后再搭白天巴士。',
     stampDesignId: 'suzuran-soya',
-    recommendedDurationMin: 100,
-    estimatedCostJpy: 2880,
-    seasonSuitability: 'summer',
+    recommendedDurationMin: 40,
+    estimatedCostJpy: 0,
+    seasonSuitability: 'all',
     suzuranMeta: {
       chapter: '序章 残り香 / 第一章 · 二/五/六 / 终章 · 三/四 / 番外',
       storyDate: '昭和39年6月2日（标本采集）；次年6月23–24日（遥携木盒独自赴约）',
@@ -720,5 +721,56 @@ export const HOKKAIDO_POIS: Spot[] = [
       queueWarning: '北一厅现场候位，点灯时段与周末下午较热门，餐食供应依当日菜单。',
       pairingWork: 'suzuran',
     },
+  }),
+];
+
+// Route stops support the two works without treating a modern bus platform as a
+// fictional scene. These are appended to the global catalogue after legacy IDs.
+export const SOYA_TRANSIT_POIS: Spot[] = [
+  hokkaido({
+    id: SOYA.terminal,
+    nameZh: '稚内站前巴士总站 · 宗谷岬方向 1 号乘车处',
+    nameJa: '稚内駅前ターミナル・1番のりば',
+    city: '稚内市', lat: 45.416914, lng: 141.676527,
+    category: 'transit',
+    works: ['suzuran', 'mimosa-no-kokuhaku'],
+    animeScene: '两趟北行故事的换乘起点。从稚内站出发，沿海岸前往《铃兰盛放于余白》和《含羞草的告白》中出现的宗谷岬。站牌按现实交通定位。',
+    bestTime: '从旭川北上，12:42 抵达后先确认两程运行，13:20 前到站牌。已住稚内可选 09:30 班。',
+    access: 'JR 稚内站出站后按巴士总站指示步行约 5 分钟。乘天北宗谷岬线，在宗谷岬下车。宗谷是另一站。',
+    openingHours: '参考发车时间为 09:30、13:30、16:12 和 19:30。最后一班无法当天往返。',
+    closedDays: '大风雪、道路管制及临时减班时，以站内公告为准。',
+    tips: '按普通票单程 1,600 日元、往返 3,200 日元准备。窗口如有纪念往返票可询价购买。先确认回程，避免寄存行李耽误乘车。',
+    planB: '错过午后班次时先问窗口。冬季可改次日早班，夏季有早船时须另排时间。',
+    stampDesignId: 'suzuran-soya', recommendedDurationMin: 15, estimatedCostJpy: 0,
+  }),
+  hokkaido({
+    id: SOYA.returnStop,
+    nameZh: '宗谷岬巴士站 · 返回稚内',
+    nameJa: '宗谷岬・稚内駅前ターミナル方面',
+    city: '稚内市', lat: 45.522223, lng: 141.937259,
+    category: 'transit',
+    animeScene: '从纪念碑回到公路旁。站点按稚内方向的乘车位置标注，去程下车处与返程站牌分开。',
+    bestTime: '15:05 从纪念碑出发，15:10 到站牌，15:20 乘车，16:18 抵达稚内站前。',
+    access: '从纪念碑沿开放步道返回，留 5 分钟步行和 10 分钟候车。看清稚内方向标识，按现场指示过街。',
+    openingHours: '稚内方向表列 07:21、11:04、15:20、19:16，末班 20:16 抵达站前。',
+    closedDays: '路线可能因风雪或国道 238 号封闭临时停运。',
+    tips: '手机保存站牌和时刻。普通票单程 1,600 日元，已购往返票请保留回程联。',
+    planB: '错过车先核实下一班和室内避风条件，必要时联系巴士公司或当地出租车。',
+    stampDesignId: 'suzuran-soya', recommendedDurationMin: 10, estimatedCostJpy: 0,
+  }),
+  hokkaido({
+    id: SOYA.station,
+    nameZh: 'JR 稚内站 · 宗谷本线终点',
+    nameJa: '稚内駅・日本最北端の線路',
+    city: '稚内市', lat: 45.417028, lng: 141.677,
+    category: 'transit',
+    animeScene: '从旭川乘特急一路北上，铁路在稚内抵达终点。出站后接巴士去宗谷岬，回城再给站前的铁路纪念标志留一张照片。',
+    bestTime: '12:42 先换车，16:18 从宗谷岬返回后再逛车站。冬季须留足确认南返车次的时间。',
+    access: '旭川 09:00 乘特急宗谷号，12:42 到稚内。站前巴士总站就在车站旁，前往稚内港步行约 15–20 分钟。',
+    openingHours: '站前可从公共区域参观，列车与车站设施以 JR 北海道公告为准。',
+    closedDays: '恶劣天气请核实列车运行情况。未持有效车票请留在检票口外。',
+    tips: '回程车停靠下车处，步行约 5 分钟回站内。铁路与巴士分开购票。',
+    planB: '宗谷本线停运时向车站确认替代交通，必要时调整稚内住宿。',
+    stampDesignId: 'suzuran-soya', recommendedDurationMin: 12, estimatedCostJpy: 0,
   }),
 ];

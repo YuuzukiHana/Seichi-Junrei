@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isAndroidNativeApp, saveAndroidFile } from '../../utils/nativeBridge';
 import type { DayPlan, HotelStay, Season, Spot } from '../../types/travel';
 import {
   GO_TAXI_GUIDE_URL,
@@ -3985,6 +3986,10 @@ async function saveNativePng(
   filename: string,
   report: Report,
 ): Promise<void> {
+  if (isAndroidNativeApp()) {
+    report(await saveAndroidFile(filename, asset.blob));
+    return;
+  }
   const filesystem = nativePlugin('Filesystem');
 
   if (!filesystem) {
@@ -4410,7 +4415,7 @@ function CoverWorkshop({
                 href={currentAsset.url}
                 download={filename}
                 onClick={(event) => {
-                  if (nativePlugin('Filesystem')) {
+                  if (isAndroidNativeApp() || nativePlugin('Filesystem')) {
                     event.preventDefault();
 
                     if (busy) {
@@ -4424,8 +4429,8 @@ function CoverWorkshop({
                       filename,
                       report,
                     )
-                      .catch(() => {
-                        report('保存失败，可长按预览图片保存。');
+                      .catch((error: unknown) => {
+                        report(error instanceof Error ? error.message : '保存失败，可长按预览图片保存。');
                       })
                       .finally(() => {
                         setBusy(false);

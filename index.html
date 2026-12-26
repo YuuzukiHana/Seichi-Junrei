@@ -7,41 +7,22 @@
     <title>Seichi-Junrei · 日本全境 60 天冬/夏双季圣地巡礼剧场手账</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-    <style>
-      :where(html) {
-        font-family:
-          'Noto Sans SC',
-          'Noto Sans JP',
-          system-ui,
-          -apple-system,
-          'PingFang SC',
-          'Microsoft YaHei UI',
-          'Yu Gothic',
-          'Hiragino Kaku Gothic ProN',
-          sans-serif;
-      }
-    </style>
-
+    <!-- Keep network fonts limited to the crest and small Latin labels.
+         Interface text uses the local, language-specific stacks in tokens.css. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-    <link
-      rel="preload"
-      as="style"
-      fetchpriority="low"
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+JP:wght@300;400;500;700&amp;family=Noto+Sans+SC:wght@300;400;500;700&amp;family=Noto+Serif+JP:wght@400;500;600;700&amp;family=Shippori+Mincho:wght@400;500;600;700&amp;display=swap"
-    />
     <link
       rel="stylesheet"
       media="print"
       fetchpriority="low"
       onload="this.media='all'"
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+JP:wght@300;400;500;700&amp;family=Noto+Sans+SC:wght@300;400;500;700&amp;family=Noto+Serif+JP:wght@400;500;600;700&amp;family=Shippori+Mincho:wght@400;500;600;700&amp;display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Shippori+Mincho:wght@700&amp;display=optional"
     />
     <noscript>
       <link
         rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+JP:wght@300;400;500;700&amp;family=Noto+Sans+SC:wght@300;400;500;700&amp;family=Noto+Serif+JP:wght@400;500;600;700&amp;family=Shippori+Mincho:wght@400;500;600;700&amp;display=swap"
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Shippori+Mincho:wght@700&amp;display=optional"
       />
     </noscript>
   </head>
@@ -72,15 +53,10 @@
           }
 
           const assetPrefix = `${location.origin}/Seichi-Junrei/assets/`;
-          const tilePattern =
-            /^https:\/\/[a-z]\.basemaps\.cartocdn\.com\/rastertiles\//i;
           const urls = new Set();
 
           for (const entry of performance.getEntriesByType('resource')) {
-            if (
-              entry.name.startsWith(assetPrefix) ||
-              tilePattern.test(entry.name)
-            ) {
+            if (entry.name.startsWith(assetPrefix)) {
               urls.add(entry.name);
             }
           }

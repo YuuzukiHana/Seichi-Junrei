@@ -1,0 +1,37 @@
+.soya-guide,.soya-link { font-family:var(--font-sans); font-size:14px; color:var(--ink-primary); }
+.soya-guide { flex:none; min-width:0; }
+.soya-link,.soya-open { display:flex; align-items:center; gap:10px; min-height:44px; background:color-mix(in srgb,var(--accent-primary) 9%,var(--bg-elevated)); color:var(--accent-primary); border:1px solid var(--border-hairline); border-radius:12px; cursor:pointer; text-align:left; padding:10px 12px; }
+.soya-link { margin:12px 0 15px; max-width:100%; font-size:13px; font-weight:650; }
+.soya-open { width:100%; font-size:14px; }
+.soya-open:is(:hover,:focus-visible),.soya-link:is(:hover,:focus-visible) { border-color:var(--accent-primary); }
+.hm-plan .soya-guide { margin:12px var(--hm-inner) 2px; }
+.jt-studio .soya-guide { margin-block:0 16px; }
+.soya-open span { display:flex; flex-wrap:wrap; gap:1px 12px; align-items:center; line-height:1.6; }
+.soya-open b { margin-left:auto; font-size:12px; display:flex; align-items:center; gap:4px; flex:none; }
+.soya-open small { color:var(--ink-secondary); font-size:12px; }
+.soya-open svg,.soya-link svg { flex:none; }
+.soya-dialog { padding:0; position:fixed; margin:auto; inset:0; max-width:min(506px,94vw); width:100%; max-height:min(90dvh,850px); color:var(--ink-primary); background:var(--bg-elevated); box-shadow:0 22px 94px #081e423b; border:1px solid var(--border-hairline); border-radius:20px; overflow-y:auto; overscroll-behavior:contain; }
+.soya-dialog::backdrop { background:#0713218a; }
+.soya-sheet { padding:22px; font:400 14px/1.72 var(--font-sans); text-align:left; letter-spacing:0; }
+.soya-sheet header,.soya-sheet footer { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.soya-sheet header button { width:44px; height:44px; display:grid; place-items:center; flex:none; border-radius:50%; color:var(--ink-primary); background:var(--bg-surface); border:1px solid var(--border-hairline); cursor:pointer; }
+.soya-sheet h2 { font:650 22px/1.5 var(--font-serif); color:var(--ink-primary); margin:4px 0; }
+.soya-sheet h3 { font:650 15px/1.6 var(--font-sans); color:var(--accent-primary); margin:16px 0 4px; }
+.soya-sheet p { font:inherit; color:var(--ink-primary); margin:8px 0; }
+.soya-sheet .soya-note,.soya-sheet small { color:var(--ink-secondary); font-size:12px; }
+.soya-sheet footer { flex-wrap:wrap; margin:12px 0; }
+.soya-sheet a { color:var(--accent-primary); text-decoration:underline; text-underline-offset:3px; }
+.soya-schedule { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0; }
+.soya-schedule table { width:100%; table-layout:fixed; border-collapse:collapse; text-align:center; font-variant-numeric:tabular-nums; }
+.soya-schedule caption { font:650 14px/2.2 var(--font-sans); color:var(--ink-primary); border-bottom:1px solid var(--border-hairline); }
+.soya-schedule :is(th,td) { padding:3px 2px; text-align:center; }
+.soya-schedule th { font-size:12px; color:var(--ink-secondary); }
+.soya-schedule tr[data-selected=true] { background:var(--accent-primary); color:var(--bg-elevated); font-weight:650; }
+@media (max-width:430px) {
+  .soya-sheet { padding:16px; font-size:13px; }
+  .soya-sheet h2 { font-size:19px; }
+  .soya-schedule { gap:6px; }
+  .soya-schedule caption { font-size:13px; }
+  .soya-open { padding:9px; gap:6px; }
+  .soya-open b { gap:2px; }
+}

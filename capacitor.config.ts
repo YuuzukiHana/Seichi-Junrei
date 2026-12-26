@@ -2,8 +2,9 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'io.github.seichijunrei.app',
-  appName: '圣地巡礼 · 铃兰',
+  appName: '圣地巡礼',
   webDir: 'dist-android',
+  loggingBehavior: 'none',
   server: {
     androidScheme: 'https',
     cleartext: false,

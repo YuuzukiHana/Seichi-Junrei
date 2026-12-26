@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isAndroidNativeApp, saveAndroidFile } from '../../utils/nativeBridge';
 import { motion } from 'framer-motion';
 import type { Season, Spot } from '../../types/travel';
 import type { CollectedStamp, StampDesignId, StampDesignMeta } from '../../types/stamps';
@@ -14,8 +15,7 @@ export interface StampBookViewProps {
   onOpenSpot?: (spot: Spot) => void;
 }
 
-const SERIF = '"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","Songti SC",serif';
-const SANS = '"Noto Sans SC","Noto Sans JP","Microsoft YaHei",sans-serif';
+const SERIF = 'var(--font-serif)';
 const PAPER = '#fbf6e9';
 const PAPER_INK = '#363e3d';
 const MUTED = '#776e61';
@@ -214,9 +214,14 @@ function createRoll(
   const tile = makePaperTile();
   const distinct = new Set(entries.map((entry) => entry.stampDesignId));
   const accent = season === 'winter' ? '#365f82' : '#386e5e';
-  const titleFont = `700 23px ${SERIF}`;
-  const detailFont = `14px ${SANS}`;
-  const noteFont = `17px ${SANS}`;
+  // Canvas needs resolved family names for both measurement and painting.
+  const styles = getComputedStyle(document.documentElement);
+  const zhSerif = styles.getPropertyValue('--font-zh-serif').trim() || 'serif';
+  const jaSerif = styles.getPropertyValue('--font-ja-serif').trim() || 'serif';
+  const zhSans = styles.getPropertyValue('--font-zh-sans').trim() || 'sans-serif';
+  const titleFont = `700 23px ${zhSerif}`;
+  const detailFont = `14px ${zhSans}`;
+  const noteFont = `17px ${zhSans}`;
   let cursor = 210;
 
   const rows: DiaryLayout[] = entries.map((entry, i) => {
@@ -285,9 +290,9 @@ function createRoll(
       context.font = 'italic 17px Georgia,serif';
       context.fillText('Seichi-Junrei', 59, 51);
       context.fillStyle = PAPER_INK;
-      context.font = `700 36px ${SERIF}`;
+      context.font = `700 36px ${zhSerif}`;
       context.fillText('巡礼回忆手账', 57, 98);
-      context.font = `15px ${SERIF}`;
+      context.font = `15px ${jaSerif}`;
       context.fillStyle = MUTED;
       context.fillText('駅スタンプ  /  余白に咲くスズラン', 59, 127);
 
@@ -295,7 +300,7 @@ function createRoll(
       context.fillStyle = accent;
       context.font = '700 36px Georgia,serif';
       context.fillText(`${distinct.size} / ${PAGE_COUNT}`, 674, 83);
-      context.font = `14px ${SANS}`;
+      context.font = `14px ${zhSans}`;
       context.fillStyle = MUTED;
       context.fillText(`${entries.length} 站留印  ·  ${season === 'winter' ? '冬日巡礼' : '夏日巡礼'}`, 674, 118);
 
@@ -351,14 +356,14 @@ function createRoll(
       context.drawImage(row.image, -85, -85, 170, 170);
       context.restore();
 
-      context.font = `12px ${SERIF}`;
+      context.font = `12px ${jaSerif}`;
       context.fillStyle = row.meta.inkColor;
       context.textAlign = 'center';
       context.fillText(row.meta.nameJa, 132, 209, 189);
 
       context.textAlign = 'left';
       context.fillStyle = row.meta.inkColor;
-      context.font = `700 12px ${SANS}`;
+      context.font = `700 12px ${zhSans}`;
       context.fillText(row.meta.nameZh, 247, 27, 423);
 
       let y = 60;
@@ -393,7 +398,7 @@ function createRoll(
           y += 27;
         }
       } else {
-        context.font = `italic 15px ${SERIF}`;
+        context.font = `italic 15px ${zhSerif}`;
         context.fillStyle = '#82745d';
         context.fillText(row.meta.tagline, 248, y, 425);
       }
@@ -412,7 +417,7 @@ function createRoll(
     if (bottom > footer) {
       context.textAlign = 'center';
       context.fillStyle = accent;
-      context.font = `16px ${SERIF}`;
+      context.font = `16px ${jaSerif}`;
       context.fillText('余白に咲くスズラン', 360, footer + 43);
       context.font = 'italic 12px Georgia,serif';
       context.fillStyle = MUTED;
@@ -638,7 +643,7 @@ async function exportBook(
   poiMap: Record<string, Spot>,
   season: Season,
   report: (value: number) => void,
-): Promise<void> {
+): Promise<string> {
   const designs = Array.from(new Set(entries.map((entry) => entry.stampDesignId)));
 
   const sources = designs.map((id) => {
@@ -659,6 +664,8 @@ async function exportBook(
   const roll = createRoll(entries, poiMap, images, season);
   const blob = await encodeRoll(roll, (value) => report(0.12 + value * 0.88));
 
+  if (isAndroidNativeApp()) return saveAndroidFile('seichi-junrei-stamp-book.png', blob);
+
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -672,6 +679,7 @@ async function exportBook(
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
+  return '巡礼回忆长图已生成，下载已启动。';
 }
 
 interface PageProps {
@@ -752,7 +760,7 @@ function BookPage({
         {meta.nameZh}
       </h3>
 
-      <div style={{ textAlign: 'center', color: MUTED, fontSize: 11.5, lineHeight: 1.6 }}>
+      <div lang="ja" style={{ textAlign: 'center', color: MUTED, fontSize: 12, lineHeight: 1.6 }}>
         {meta.nameJa}
       </div>
 
@@ -1056,11 +1064,11 @@ export function StampBookView({
     const locations = { ...poiMap };
 
     try {
-      await exportBook(sources.current, snapshot, locations, season, (value) => {
+      const result = await exportBook(sources.current, snapshot, locations, season, (value) => {
         if (mounted.current) setPercent(Math.round(value * 100));
       });
 
-      if (mounted.current) setMessage('巡礼回忆长图已生成，下载已启动。');
+      if (mounted.current) setMessage(result);
     } catch (error) {
       if (mounted.current) {
         setMessage(error instanceof Error ? error.message : '长图生成失败，请重新导出。');
@@ -1099,10 +1107,10 @@ export function StampBookView({
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginBottom: 18 }}>
         <div>
           <div style={{ fontSize: 11, color: 'var(--ink-secondary)', letterSpacing: '.2em', marginBottom: 5 }}>
-            SEICHI-JUNREI / 旅の記録
+            SEICHI-JUNREI / <span lang="ja">旅の記録</span>
           </div>
           <h2 style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap', margin: 0, fontFamily: SERIF, fontSize: 'clamp(24px,4vw,34px)', lineHeight: 1.3 }}>
-            駅スタンプ
+            <span lang="ja" style={{ fontFamily: SERIF }}>駅スタンプ</span>
             <span style={{ fontSize: 15, fontWeight: 400, color: 'var(--ink-secondary)' }}>车站印章本</span>
           </h2>
         </div>

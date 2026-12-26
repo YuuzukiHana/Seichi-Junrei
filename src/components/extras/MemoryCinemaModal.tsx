@@ -491,7 +491,7 @@ const StationStampSvg = React.memo(function StationStampSvg({
       focusable="false"
       style={{ display: 'block', width: '100%', height: '100%', color: ink }}
     >
-      <title>{meta.nameJa}</title>
+      <title lang="ja">{meta.nameJa}</title>
       <desc>{meta.motifDescription}</desc>
       <rect x="2" y="2" width="116" height="116" rx="4" fill="#eee6ce" />
       <rect x="4" y="4" width="112" height="112" rx="3" fill="#fff6dc" />
@@ -528,7 +528,7 @@ const StationStampSvg = React.memo(function StationStampSvg({
         </g>
         <path d={oval ? 'M36 83H84' : 'M32 86H88'} strokeWidth="1.4" />
       </g>
-      <g fill={ink} textAnchor="middle" fontFamily="'Yu Mincho','Hiragino Mincho ProN','Songti SC',serif" fontWeight="700">
+      <g lang="ja" fill={ink} textAnchor="middle" style={{ fontFamily: 'var(--font-ja-serif)' }} fontWeight="700">
         <text x="60" y={oval ? 31 : 29} fontSize={place.length > 5 ? 8 : 10.4} letterSpacing="1.3">{place}</text>
         <text x="60" y={oval ? 94 : 98} fontFamily="Georgia,monospace" fontSize={date ? 8.2 : 9} letterSpacing=".55">
           {date || (season === 'winter' ? '冬 の 旅' : '夏 の 旅')}
@@ -822,7 +822,7 @@ function CreditsRoll({
       <div className="mc35-roll-track" ref={trackRef}>
         {index <= 1 && !reduced && (
           <div className="mc35-credit-row mc35-credit-intro" style={position(-1)}>
-            <small>旅 の 記 憶</small>
+            <small lang="ja">旅 の 記 憶</small>
             <strong>旅途回忆放映机</strong>
             <span>CAST &amp; LOCATIONS</span>
           </div>
@@ -833,8 +833,8 @@ function CreditsRoll({
           const original = scene.work || scene.credit;
           return (
             <div className="mc35-credit-row" style={position(row)} key={scene.key}>
-              <small>第 {twoDigits(row + 1)} 幕　·　{REGION_POSTER_META[scene.region].nameJa}</small>
-              <strong>{scene.nameJa}</strong>
+              <small>第 {twoDigits(row + 1)} 幕　·　<span lang="ja">{REGION_POSTER_META[scene.region].nameJa}</span></small>
+              <strong lang="ja">{scene.nameJa}</strong>
               <div className="mc35-credit-line">
                 <b>取景地</b>
                 <span>{scene.location}</span>
@@ -845,13 +845,13 @@ function CreditsRoll({
               </div>
               <div className="mc35-credit-line">
                 <b>{preview ? '季节' : '旅途记录'}</b>
-                <span>{scene.date || (scene.season === 'winter' ? '冬の旅' : '夏の旅')}{scene.weather ? ` · ${scene.weather}` : ''}</span>
+                <span>{scene.date || <span lang="ja">{scene.season === 'winter' ? '冬の旅' : '夏の旅'}</span>}{scene.weather ? ` · ${scene.weather}` : ''}</span>
               </div>
             </div>
           );
         })}
         {index >= scenes.length - 2 && (!reduced || ended) && (
-          <div className="mc35-credit-row mc35-credit-outro" style={position(scenes.length)}>
+          <div className="mc35-credit-row mc35-credit-outro" lang="ja" style={position(scenes.length)}>
             <small>{preview ? '予 告 編' : '旅 の 記 録'}</small>
             <strong>終</strong>
             <span>また、どこかの駅で。</span>
@@ -884,8 +884,8 @@ const CINEMA_CSS = `
   --mc35-ivory: #faf5e8;
   --mc35-dim: #b5bdc6;
   --mc35-black: #080e17;
-  --mc35-serif: "Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK SC","Songti SC","SimSun",serif;
-  --mc35-sans: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --mc35-serif: var(--font-serif);
+  --mc35-sans: var(--font-sans);
   position: fixed;
   inset: 0;
   width: 100%;
@@ -1261,6 +1261,13 @@ const CINEMA_CSS = `
   color: #f9f4e9;
   text-align: center;
   font-family: var(--mc35-serif);
+}
+.mc35-dialog [lang|="ja"] {
+  --mc35-serif: var(--font-ja-serif);
+  --mc35-sans: var(--font-ja-sans);
+}
+.mc35-credit-row strong[lang|="ja"] {
+  font-family: var(--font-ja-serif);
 }
 .mc35-credit-row small {
   display: block;
@@ -2114,9 +2121,9 @@ function CinemaSession({
           </div>
 
           {frame.ended && mode === 'slides' && (
-            <div className="mc35-fin" aria-hidden="true">
+            <div className="mc35-fin" aria-hidden="true" lang="ja">
               <strong>終</strong>
-              <span lang="ja">また、どこかの駅で。</span>
+              <span>また、どこかの駅で。</span>
             </div>
           )}
         </div>

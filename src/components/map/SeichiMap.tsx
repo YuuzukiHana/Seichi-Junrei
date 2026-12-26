@@ -18,6 +18,8 @@ import type {
 } from '@/types/store';
 import { MapFilterBar } from './MapFilterBar';
 import { JourneyPlaybackBar } from './JourneyPlaybackBar';
+import { groupMapPoints, homeFilters, type HomeMapScope } from './mapLayout';
+import { mountStreetMap, type StreetStatus } from './streetMap';
 import {
   CATEGORY_STYLE_MAP,
   buildJourney,
@@ -41,17 +43,11 @@ export interface SeichiMapProps {
   heightClass?: string;
   onOpenStampModal?: (spot: Spot) => void;
   onOpenOutFrameModal?: (spot: Spot) => void;
+  onOpenDetails?: (spot: Spot) => void;
   compact?: boolean;
+  homeScope?: HomeMapScope;
+  homeRequest?: { poiId: string | null };
 }
-
-const DAY_TILE_URL =
-  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-
-const NIGHT_TILE_URL =
-  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>';
 
 const JAPAN_BOUNDS: L.LatLngTuple[] = [
   [30.6, 128.4],
@@ -116,11 +112,6 @@ interface MarkerWork {
   dispose: () => void;
 }
 
-interface TileEntry {
-  dark: boolean;
-  layer: L.TileLayer;
-}
-
 interface TrailState {
   journey: JourneyDay[];
   stage: JourneyDay;
@@ -148,7 +139,6 @@ interface MapScene {
   traveledRoutes: L.LayerGroup;
   markers: Map<string, MarkerEntry>;
   markerWork: MarkerWork | null;
-  tiles: TileEntry | null;
   vehicle: L.Marker | null;
   trail: TrailState | null;
   follow: CameraFollow | null;
@@ -281,6 +271,156 @@ const MAP_STYLES = `
   max-width: none !important;
   max-height: none !important;
 }
+.scm-board[data-dark="true"] .scm-streets {
+  filter: invert(94%) hue-rotate(178deg) brightness(1.08) saturate(.75) contrast(.89);
+}
+/* OLED rules assume a native dark tileset. Convert the street layer first. */
+html[data-oled="true"] .scm-board[data-dark="true"] .scm-surface .leaflet-tile-pane .scm-streets {
+  filter: invert(94%) hue-rotate(178deg) brightness(.89) saturate(.75) contrast(1.06);
+}
+html[data-oled="true"] .scm-board[data-dark="true"] .scm-surface .scm-streets .leaflet-tile {
+  filter: none;
+}
+.scm-board .scm-coastline {
+  fill: #f5f3e7;
+  stroke: #82a8a3;
+}
+.scm-board[data-dark="true"] .scm-coastline {
+  fill: #263d49;
+  stroke: #699292;
+}
+.scm-board .scm-surface {
+  background-image: linear-gradient(90deg, #69929219 1px, transparent 1px),
+    linear-gradient(#69929219 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.scm-board:is([data-streets="offline"],[data-streets="partial"]) .scm-surface {
+  background: #bddde6 !important;
+}
+.scm-board[data-dark="true"]:is([data-streets="offline"],[data-streets="partial"]) .scm-surface {
+  background: #102431 !important;
+}
+.scm-board .scm-local-layer, .scm-board .scm-local-lines, .scm-board .scm-local-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.scm-board .scm-local-label {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  color: #53656b;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 2.5px #fffef9;
+  font-weight: 600;
+  font-family: var(--font-sans, sans-serif);
+  line-height: 1.15;
+  letter-spacing: normal;
+  text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 6px #fff, 0 0 7px #fff;
+}
+.scm-board .scm-local-city { color: #253a49; font-weight: 700; }
+.scm-board .scm-local-stop {
+  border-radius: 5px;
+  color: #8c361c;
+  background: rgb(255 252 244 / 94%);
+  box-shadow: 0 1px 3px rgb(80 41 21 / 18%);
+  font-weight: 750;
+}
+.scm-board .scm-local-rail { color: #336b75; }
+.scm-board .scm-local-sea { color: #196080; }
+.scm-board .scm-local-road { color: #8b5b20; }
+.scm-board[data-dark="true"] .scm-local-label {
+  color: #cddee7;
+  -webkit-text-stroke-color: #102634;
+  text-shadow: 0 0 2px #0e2232, 0 0 4px #0e2232, 0 0 6px #0e2232;
+}
+.scm-board[data-dark="true"] .scm-local-stop {
+  color: #ffcf97;
+  background: rgb(27 43 54 / 92%);
+}
+.scm-board .scm-map-marker[data-stop]::after {
+  content: attr(data-stop);
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 2px;
+  border: 1px solid #fff;
+  border-radius: 12px;
+  background: #a34628;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+.scm-board .scm-map-status {
+  position: absolute;
+  z-index: 490;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  padding-left: 10px;
+  border: 1px solid var(--sm-line);
+  border-radius: 10px;
+  color: var(--sm-ink);
+  background: var(--sm-glass);
+  font-size: 12px;
+  box-shadow: 0 2px 9px rgb(14 38 46 / 10%);
+}
+.scm-board .scm-map-status button {
+  min-height: 38px;
+  border: 0;
+  padding: 5px 10px;
+  color: var(--sm-accent);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.scm-board .scm-surface .scm-group {
+  display: grid;
+  place-items: center;
+  color: var(--sm-accent-text);
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+}
+.scm-board .scm-group > span {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border: 2px solid var(--sm-paper);
+  border-radius: 18px;
+  background: var(--sm-accent);
+  box-shadow: 0 2px 6px #12384850, 0 0 0 4px #217b7640;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.scm-board .scm-group-day > span {
+  color: white;
+  background: #a34628;
+  box-shadow: 0 2px 6px #12384850, 0 0 0 4px #dc8a4480;
+}
+.scm-board .scm-group:focus-visible,
+.scm-board .scm-group:hover {
+  outline: 2px solid var(--sm-accent);
+}
 .scm-board .scm-surface .leaflet-marker-icon,
 .scm-board .scm-surface .leaflet-marker-shadow {
   max-width: none !important;
@@ -395,6 +535,9 @@ const MAP_STYLES = `
   overflow: hidden;
   box-shadow: 0 2px 10px rgb(10 32 47 / 14%);
 }
+.scm-board[data-card-open="true"] .leaflet-control-zoom {
+  visibility: hidden;
+}
 .scm-board .scm-surface .leaflet-control-zoom a {
   color: var(--sm-ink);
   background: var(--sm-glass);
@@ -416,10 +559,25 @@ const MAP_STYLES = `
   padding: 3px 6px;
   color: var(--sm-muted);
   background: var(--sm-glass);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.35;
   border-top-left-radius: 6px;
   max-width: 100%;
+  white-space: normal;
+  text-align: right;
+}
+.scm-board:is([data-streets="offline"],[data-streets="partial"]) .leaflet-bottom.leaflet-right {
+  max-width: 100%;
+}
+.scm-board:is([data-streets="offline"],[data-streets="partial"]) .leaflet-control-attribution {
+  font-size: 10px;
+  line-height: 1.25;
+}
+.scm-board:is([data-streets="offline"],[data-streets="partial"]) .leaflet-control-scale {
+  margin-bottom: 25px;
+}
+.scm-board[data-streets="partial"] .leaflet-control-scale {
+  margin-bottom: 42px;
 }
 .scm-board .scm-surface .leaflet-control-attribution a {
   color: var(--sm-accent);
@@ -630,12 +788,13 @@ const MAP_STYLES = `
 }
 .scm-board .scm-card .scm-card-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   flex: 0 0 auto;
   gap: 6px;
 }
 .scm-board .scm-card .scm-card-actions button,
 .scm-board .scm-card .scm-card-actions a {
+  grid-column: span 3;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -657,6 +816,12 @@ const MAP_STYLES = `
   color: var(--sm-ink);
   touch-action: manipulation;
   overflow-wrap: anywhere;
+}
+.scm-board .scm-card .scm-card-actions[data-outframe="true"] > :nth-child(n+3) {
+  grid-column: span 2;
+}
+.scm-board .scm-surface[data-scm-narrow="true"] .scm-card-actions svg {
+  display: none;
 }
 .scm-board .scm-card .scm-card-actions svg {
   flex: 0 0 auto;
@@ -794,9 +959,7 @@ const MAP_STYLES = `
   .scm-board .scm-legend i {
     width: 18px;
   }
-  .scm-board .scm-surface .leaflet-control-attribution {
-    font-size: 9px;
-  }
+  .scm-board .scm-map-status button { min-height: 44px; }
   .scm-board .scm-surface .leaflet-control-scale {
     margin-bottom: 22px;
   }
@@ -1303,7 +1466,8 @@ function appendSegment(
   paths: RoutePaths,
   segment: JourneySegment,
 ): void {
-  paths[segment.mode].push([
+  // The Soya bus path is computed once by getSoyaBusGeometry in buildJourney.
+  paths[segment.mode].push(segment.busPath?.points ?? [
     spotCoordinates(segment.from),
     spotCoordinates(segment.to),
   ]);
@@ -1484,7 +1648,7 @@ function rebuildTraveledRoutes(
     sample.segment && sample.position
       ? paintLinePair(
           scene.traveledRoutes,
-          [[spotCoordinates(sample.segment.from), sample.position]],
+          [sample.traveledPath ?? [spotCoordinates(sample.segment.from), sample.position]],
           sample.mode,
           'traveled',
           dark,
@@ -1519,7 +1683,7 @@ function rebuildTraveledRoutes(
       keyboard: false,
       interactive: false,
       zIndexOffset: 3000,
-      title: sample.mode === 'ferry' ? '跨海渡轮' : '铁道列车',
+      title: sample.segment?.busPath ? '宗谷巴士' : sample.mode === 'ferry' ? '跨海渡轮' : '铁道列车',
     }).addTo(scene.map);
   }
 }
@@ -1563,13 +1727,12 @@ function placeCamera(
 
   const size = map.getSize();
 
-  const padding: L.PointTuple = [
-    Math.min(48, Math.max(20, Math.round(size.x * 0.09))),
-    Math.min(54, Math.max(24, Math.round(size.y * 0.12))),
-  ];
+  const horizontal = Math.min(55, Math.max(30, Math.round(size.x * 0.1)));
 
   const options: L.FitBoundsOptions = {
-    padding,
+    // Reserve room above the pin tip for the icon and floating controls.
+    paddingTopLeft: [78, Math.min(108, Math.round(size.y * 0.42))],
+    paddingBottomRight: [horizontal, Math.min(66, Math.round(size.y * 0.26))],
     maxZoom: target.maxZoom,
     animate,
     duration: 0.72,
@@ -1651,7 +1814,7 @@ function followVehicle(
     const size = map.getSize();
 
     const bounds = sample.segment
-      ? L.latLngBounds([
+      ? L.latLngBounds(sample.segment.busPath?.points ?? [
           spotCoordinates(sample.segment.from),
           spotCoordinates(sample.segment.to),
         ])
@@ -1815,7 +1978,7 @@ function renderTravelFrame(
   }
 
   if (sample.segment && scene.trail) {
-    const current: L.LatLngTuple[] = [
+    const current: L.LatLngTuple[] = sample.traveledPath ?? [
       spotCoordinates(sample.segment.from),
       sample.position,
     ];
@@ -1878,6 +2041,7 @@ interface SpotCardProps {
   onSwitchSibling: (spotId: string) => void;
   onOpenStampModal: SeichiMapProps['onOpenStampModal'];
   onOpenOutFrameModal: SeichiMapProps['onOpenOutFrameModal'];
+  onOpenDetails: SeichiMapProps['onOpenDetails'];
 }
 
 function SpotCard({
@@ -1890,6 +2054,7 @@ function SpotCard({
   onSwitchSibling,
   onOpenStampModal,
   onOpenOutFrameModal,
+  onOpenDetails,
 }: SpotCardProps) {
   const setSelectedPoiId = useTravelStore(
     (state) => state.setSelectedPoiId,
@@ -1909,7 +2074,7 @@ function SpotCard({
 
   const alreadyAdded =
     activePlan?.spots.some(
-      (item) => item.poiId === spot.id,
+      (item) => resolveCanonicalPoiId(item.poiId) === spot.id,
     ) ?? false;
 
   const works = React.useMemo(
@@ -1919,7 +2084,8 @@ function SpotCard({
 
   function openDetails(): void {
     card.popup.remove();
-    setSelectedPoiId(spot.id);
+    if (onOpenDetails) onOpenDetails(spot);
+    else setSelectedPoiId(spot.id);
   }
 
   function addToPlan(): void {
@@ -2070,7 +2236,7 @@ function SpotCard({
         </div>
       </div>
 
-      <div className="scm-card-actions">
+      <div className="scm-card-actions" data-outframe={!!onOpenOutFrameModal}>
         <button
           type="button"
           className="scm-detail"
@@ -2106,7 +2272,7 @@ function SpotCard({
           onClick={addToPlan}
           disabled={!activePlan || alreadyAdded}
         >
-          {alreadyAdded ? '已加入' : '加入'} Day {dayLabel}
+          {alreadyAdded ? '已加入' : '加入'} D{dayLabel}
         </button>
 
         <button
@@ -2209,7 +2375,8 @@ function makeMarker(
     closeOnClick: true,
     closeOnEscapeKey: true,
     autoPan: true,
-    autoPanPadding: [12, 14],
+    autoPanPaddingTopLeft: L.point(12, 10),
+    autoPanPaddingBottomRight: L.point(12, 24),
     offset: [0, 1],
   }).setContent(getHost);
 
@@ -2319,6 +2486,8 @@ function applyMarkerTask(
   const element = entry.marker.getElement();
 
   if (element) {
+    element.dataset.place = spot.nameZh;
+    element.dataset.area = spot.prefecture;
     const accessibleName = [
       spot.nameZh,
       CATEGORY_STYLE_MAP[spot.category].labelZh,
@@ -2636,6 +2805,7 @@ function updatePopupMeasurements(
 
   container.dataset.scmTight =
     cardHeight < 156 || cardWidth < 198 ? 'true' : 'false';
+  container.dataset.scmNarrow = cardWidth < 270 ? 'true' : 'false';
 }
 
 const SeichiMapContents = React.memo(function SeichiMapContents({
@@ -2643,6 +2813,9 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
   heightClass = '',
   onOpenStampModal,
   onOpenOutFrameModal,
+  onOpenDetails,
+  homeScope,
+  homeRequest,
   compact = false,
 }: SeichiMapProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -2650,6 +2823,16 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
   const cameraRef = React.useRef<CameraState | null>(null);
 
   const [card, setCard] = React.useState<MapCard | null>(null);
+  const [zoom, setZoom] = React.useState(5);
+  const [streetStatus, setStreetStatus] = React.useState<StreetStatus>('loading');
+  const streetsRef = React.useRef<ReturnType<typeof mountStreetMap> | null>(null);
+  const homeCamera = React.useRef<{
+    scene: MapScene;
+    scope: HomeMapScope;
+    day: number;
+    season: Season;
+    request: SeichiMapProps['homeRequest'];
+  } | null>(null);
 
   const [cameraRequest, setCameraRequest] = React.useState<{
     region: RegionSelection;
@@ -2684,14 +2867,16 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
   );
 
   const selectedPoiId = useTravelStore(
-    (state) => state.selectedPoiId,
+    (state) => homeScope ? null : state.selectedPoiId,
   );
 
   const stampedIds = useTravelStore(selectStampedIds);
-  const filters = useTravelStore(selectFilters);
+  const filters = useTravelStore(
+    (state) => homeScope ? homeFilters[homeScope] : selectFilters(state),
+  );
 
   const isPlaying = useTravelStore(
-    (state) => state.playback.isPlaying,
+    (state) => !homeScope && state.playback.isPlaying,
   );
 
   const setPlayback = useTravelStore(
@@ -2720,9 +2905,13 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
     [selectedPoiId],
   );
 
+  const singleDay = homeScope === 'day' ? selectedDay : null;
   const journey = React.useMemo(
-    () => buildJourney(days, POI_MAP),
-    [days],
+    () => buildJourney(
+      singleDay === null ? days : days.filter(plan => plan.day === singleDay),
+      POI_MAP,
+    ),
+    [days, singleDay],
   );
 
   const stageIndices = React.useMemo(() => {
@@ -2754,16 +2943,27 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
     return ids;
   }, [activePlan]);
 
+  const stopNumbers = React.useMemo(() => {
+    const order = new Map<string, number>();
+    activePlan?.spots.forEach((item, index) => {
+      const id = resolveCanonicalPoiId(item.poiId);
+      if (id && !order.has(id)) order.set(id, index + 1);
+    });
+    return order;
+  }, [activePlan]);
+
   const visibleSpots = React.useMemo(
     () =>
-      filterMapSpots(
-        PRIMARY_ENTITY_POIS,
-        days,
-        season,
-        selectedDay,
-        filters,
-      ),
-    [days, season, selectedDay, filters],
+      homeScope === 'all'
+        ? PRIMARY_ENTITY_POIS.filter(hasValidCoordinates)
+        : filterMapSpots(
+            PRIMARY_ENTITY_POIS,
+            days,
+            season,
+            selectedDay,
+            filters,
+          ),
+    [days, season, selectedDay, filters, homeScope],
   );
 
   const coLocatedLayout = React.useMemo(
@@ -2796,6 +2996,38 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
 
   const openPoiId = card?.spot.id ?? null;
 
+  // At national scale hundreds of full-size pins obscured the map. Group
+  // nearby screen positions at each zoom, leaving a selected pin reachable.
+  const layout = React.useMemo(() => {
+    const projected = Array.from(markerPoints.values(), point => {
+      const { x, y } = L.CRS.EPSG3857.latLngToPoint(L.latLng(point.displayCoords), zoom);
+      const id = point.spot.id;
+      const priority = id === openPoiId ? 0 : id === canonicalSelectedPoiId ? 1
+        : activeIds.has(id) ? 2 : stampedIds.has(id) ? 3 : 4;
+      return { x, y, value: point, priority };
+    });
+    projected.sort((a, b) => a.priority - b.priority);
+    const singles = new Map<string, MarkerPoint>();
+    const clusters: MarkerPoint[][] = [];
+    let closeNeighbors: Spot[] = [];
+    for (const { members } of groupMapPoints(projected)) {
+      const first = members[0];
+      if (members.length === 1 || first.spot.id === openPoiId) {
+        singles.set(first.spot.id, first);
+        if (first.spot.id === openPoiId && zoom >= 17) {
+          closeNeighbors = members.slice(1).map(point => point.spot);
+        }
+      } else {
+        clusters.push(members);
+      }
+    }
+    const nearby = openPoiId ? coLocatedLayout.get(openPoiId)?.siblings ?? [] : [];
+    const siblings = Array.from(new Map(
+      [...nearby, ...closeNeighbors].map(spot => [spot.id, spot]),
+    ).values());
+    return { singles, clusters, siblings };
+  }, [markerPoints, zoom, openPoiId, canonicalSelectedPoiId, activeIds, stampedIds, coLocatedLayout]);
+
   const cardStamped =
     openPoiId !== null && stampedIds.has(openPoiId);
 
@@ -2816,7 +3048,7 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
       dragging: true,
       touchZoom: true,
       doubleClickZoom: true,
-      scrollWheelZoom: true,
+      scrollWheelZoom: !homeScope,
       boxZoom: true,
       inertia: true,
       trackResize: false,
@@ -2838,7 +3070,7 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
         position: 'bottomleft',
         metric: true,
         imperial: false,
-        maxWidth: 86,
+        maxWidth: 72,
       })
       .addTo(map);
 
@@ -2865,7 +3097,6 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
       traveledRoutes: L.layerGroup().addTo(map),
       markers: new Map<string, MarkerEntry>(),
       markerWork: null,
-      tiles: null,
       vehicle: null,
       trail: null,
       follow: null,
@@ -2894,6 +3125,10 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
     };
 
     sceneRef.current = scene;
+    const onZoom = () => setZoom(map.getZoom());
+    map.on('zoomend', onZoom);
+    const streets = mountStreetMap(map, setStreetStatus);
+    streetsRef.current = streets;
 
     let resizeFrame: number | null = null;
     let previousWidth = -1;
@@ -2995,6 +3230,10 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
 
       sceneRef.current = null;
       cameraRef.current = null;
+      homeCamera.current = null;
+      map.off('zoomend', onZoom);
+      streets.dispose();
+      streetsRef.current = null;
 
       scene.markerWork?.dispose();
       scene.markerWork = null;
@@ -3021,76 +3260,16 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
 
       map.remove();
 
-      scene.tiles = null;
       scene.pendingCamera = null;
     };
   }, []);
 
   React.useLayoutEffect(() => {
-    const scene = sceneRef.current;
-
-    if (!scene || scene.tiles?.dark === dark) return;
-
-    const oldTiles = scene.tiles;
-
-    const layer = L.tileLayer(
-      dark ? NIGHT_TILE_URL : DAY_TILE_URL,
-      {
-        attribution: TILE_ATTRIBUTION,
-        subdomains: 'abcd',
-        minZoom: 3,
-        maxZoom: 19,
-        tileSize: 256,
-        keepBuffer: 3,
-        updateWhenIdle: false,
-        updateWhenZooming: true,
-        updateInterval: 160,
-        crossOrigin: 'anonymous',
-      },
-    );
-
-    const next: TileEntry = {
-      dark,
-      layer,
-    };
-
-    let active = true;
-
-    const commit = (): void => {
-      if (!active || sceneRef.current !== scene) return;
-
-      scene.tiles = next;
-
-      if (
-        oldTiles &&
-        scene.map.hasLayer(oldTiles.layer)
-      ) {
-        scene.map.removeLayer(oldTiles.layer);
-      }
-    };
-
-    if (!oldTiles) {
-      scene.tiles = next;
-    } else {
-      layer.once('load', commit);
-    }
-
-    layer.addTo(scene.map);
-
-    return () => {
-      active = false;
-
-      layer.off('load', commit);
-
-      if (
-        sceneRef.current === scene &&
-        scene.tiles?.layer !== layer &&
-        scene.map.hasLayer(layer)
-      ) {
-        scene.map.removeLayer(layer);
-      }
-    };
-  }, [dark]);
+    const map = sceneRef.current?.map;
+    if (!map) return;
+    if (homeScope) map.scrollWheelZoom.disable();
+    else map.scrollWheelZoom.enable();
+  }, [homeScope]);
 
   React.useLayoutEffect(() => {
     const scene = sceneRef.current;
@@ -3139,9 +3318,14 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
    */
   React.useLayoutEffect(() => {
     if (!sceneRef.current) return;
+    if (homeScope) {
+      sceneRef.current.playing = false;
+      clearTravel(sceneRef.current);
+      return;
+    }
 
     SHARED_CLOCKS.get(setPlayback)?.renderOne(renderFrame);
-  }, [renderFrame, setPlayback]);
+  }, [renderFrame, setPlayback, homeScope]);
 
   const flyToRegion = React.useCallback(
     (region: RegionSelection) => {
@@ -3198,6 +3382,10 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
 
     if (!scene) return;
 
+    if (homeScope) {
+      cameraRef.current = null;
+      return;
+    }
     const before = cameraRef.current;
     const initial = before === null || before.scene !== scene;
 
@@ -3349,6 +3537,7 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
     stageIndices,
     reducedMotion,
     isPlaying,
+    homeScope,
   ]);
 
   React.useLayoutEffect(() => {
@@ -3358,7 +3547,7 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
 
     return synchronizeMarkers(
       scene,
-      markerPoints,
+      layout.singles,
       activeIds,
       stampedIds,
       canonicalSelectedPoiId,
@@ -3366,13 +3555,119 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
       dark,
     );
   }, [
-    markerPoints,
+    layout.singles,
     activeIds,
     stampedIds,
     canonicalSelectedPoiId,
     openPoiId,
     dark,
   ]);
+
+  // A requested spot can be inside a cluster, outside the old scope, or still
+  // awaiting its first render. Materialise it synchronously before opening.
+  const openPoint = React.useCallback((point: MarkerPoint) => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const id = point.spot.id;
+    const entry = scene.markerWork?.ensure(id) ?? scene.markers.get(id) ?? applyMarkerTask(scene, {
+      point,
+      visualKey: MARKER_SELECTED |
+        (activeIds.has(id) ? MARKER_ACTIVE_DAY : 0) |
+        (stampedIds.has(id) ? MARKER_STAMPED : 0) |
+        (dark ? MARKER_DARK : 0),
+      expanded: true,
+    });
+    entry.marker.openPopup();
+  }, [activeIds, stampedIds, dark]);
+
+  React.useLayoutEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const { map } = scene;
+    const layer = L.layerGroup().addTo(map);
+    for (const members of layout.clusters) {
+      const first = members[0];
+      const active = members.some(({ spot }) => activeIds.has(spot.id));
+      const label = `${first.spot.nameZh}附近的 ${members.length} 个地点，${zoom >= 17 ? '查看地点' : '点击放大'}`;
+      const marker = L.marker(first.displayCoords, {
+        title: label,
+        riseOnHover: true,
+        icon: L.divIcon({
+          className: 'scm-group' + (active ? ' scm-group-day' : ''),
+          iconSize: [42, 42],
+          iconAnchor: [21, 21],
+          html: `<span>${members.length}</span>`,
+        }),
+      }).addTo(layer);
+      const element = marker.getElement();
+      if (element) {
+        element.setAttribute('aria-label', label);
+        element.dataset.place = first.spot.nameZh;
+        element.dataset.area = first.spot.prefecture;
+        if (active) element.dataset.stop = 'group';
+      }
+      marker.on('click', () => {
+        map.closePopup();
+        if (scene.playing) setPlayback({ isPlaying: false });
+        if (map.getZoom() >= 17) {
+          openPoint(first);
+          return;
+        }
+        const bounds = L.latLngBounds(members.map(point => point.displayCoords));
+        const targetZoom = Math.min(17, Math.max(
+          map.getZoom() + 1, map.getBoundsZoom(bounds, false, L.point(96, 110)),
+        ));
+        placeCamera(scene, {
+          center: [bounds.getCenter().lat, bounds.getCenter().lng],
+          zoom: targetZoom,
+        }, !reducedMotion);
+      });
+    }
+    return () => {
+      layer.clearLayers();
+      layer.remove();
+    };
+  }, [layout.clusters, activeIds, openPoint, reducedMotion, setPlayback, zoom]);
+
+  React.useLayoutEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    for (const { marker, spot } of scene.markers.values()) {
+      const el = marker.getElement();
+      if (!el) continue;
+      const number = stopNumbers.get(spot.id);
+      if (number && filters.onlyActiveDay) el.dataset.stop = String(number);
+      else delete el.dataset.stop;
+    }
+    streetsRef.current?.redraw();
+  }, [layout, stopNumbers, filters.onlyActiveDay, dark, streetStatus, card]);
+
+  React.useLayoutEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene || !homeScope) {
+      homeCamera.current = null;
+      return;
+    }
+    const before = homeCamera.current;
+    const scopeChanged = before?.scene !== scene || before.scope !== homeScope ||
+      before.day !== selectedDay || before.season !== season;
+    // Identity is intentional. A repeated click sends a fresh request for
+    // the same id. An unchanged request must not reopen on season/day changes.
+    const requested = homeRequest && homeRequest !== before?.request;
+    homeCamera.current = { scene, scope: homeScope, day: selectedDay, season, request: homeRequest };
+    if (!scopeChanged && !requested) return;
+    scene.map.closePopup();
+    const id = requested && homeRequest.poiId
+      ? resolveCanonicalPoiId(homeRequest.poiId)
+      : null;
+    const point = id ? markerPoints.get(id) : undefined;
+    if (point) {
+      placeCamera(scene, { center: point.displayCoords, zoom: 16 }, false);
+      openPoint(point);
+    } else {
+      placeCamera(scene, pointsCamera(visibleSpots, homeScope === 'day' ? 15 : 6), false);
+    }
+  }, [homeScope, homeRequest, selectedDay, season, markerPoints, visibleSpots, openPoint]);
 
   React.useLayoutEffect(() => {
     const scene = sceneRef.current;
@@ -3406,20 +3701,17 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
 
   const switchSibling = React.useCallback(
     (siblingId: string) => {
-      const scene = sceneRef.current;
-
-      if (!scene) return;
-
-      const target =
-        scene.markerWork?.ensure(siblingId) ??
-        scene.markers.get(siblingId);
-
-      if (target) {
-        target.marker.openPopup();
-      }
+      const point = markerPoints.get(siblingId);
+      if (point) openPoint(point);
     },
-    [],
+    [markerPoints, openPoint],
   );
+
+  const openHomeDetails = React.useCallback((spot: Spot) => {
+    const store = useTravelStore.getState();
+    store.setSelectedPoiId(spot.id);
+    store.setActiveView('itinerary-studio');
+  }, []);
 
   function resetEmptyView(): void {
     resetMapFilters();
@@ -3438,26 +3730,29 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
     <section
       className={`scm-board ${className}`.trim()}
       data-dark={dark}
+      data-streets={streetStatus}
+      data-home-scope={homeScope}
+      data-card-open={!!card}
       data-compact={compact}
       data-reduced={reducedMotion}
       aria-label="日本圣地巡礼交互地图"
     >
       <style>{MAP_STYLES}</style>
 
-      <JourneyClockDriver
+      {!homeScope && <JourneyClockDriver
         journey={journey}
         season={season}
         selectedDay={selectedDay}
         setPlayback={setPlayback}
         setSelectedDay={setSelectedDay}
         render={renderFrame}
-      />
+      />}
 
-      <FilterPanel
+      {!homeScope && <FilterPanel
         compact={compact}
         visibleCount={visibleSpots.length}
         onFlyToRegion={flyToRegion}
-      />
+      />}
 
       <div
         className={`scm-stage ${heightClass}`.trim()}
@@ -3472,11 +3767,11 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
           }地图，当前显示 ${visibleSpots.length} 个地点`}
         />
 
-        {!card && (
+        {!card && streetStatus !== 'offline' && streetStatus !== 'partial' && (
           <div className="scm-legend" aria-label="轨迹图例">
             <span>
               <i aria-hidden="true" />
-              铁道
+              {journey.some(day => day.segments.some(segment => !!segment.busPath)) ? '陆路' : '铁道'}
             </span>
 
             <span>
@@ -3486,25 +3781,34 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
           </div>
         )}
 
+        {(streetStatus === 'offline' || streetStatus === 'partial') && !card && (
+          <div className="scm-map-status" role="status">
+            <span>{streetStatus === 'offline' ? '↑ 北 · 线路简图' : '↑ 北 · 局部简图'}</span>
+            <button type="button" onClick={() => streetsRef.current?.retry()}>
+              重试街道图
+            </button>
+          </div>
+        )}
+
         {visibleSpots.length === 0 && !card && (
           <div className="scm-empty" role="status">
-            <span>当前筛选条件下没有地点</span>
+            <span>{homeScope ? '当天还没安排行程' : '当前筛选条件下没有地点'}</span>
 
-            <button
+            {!homeScope && <button
               type="button"
               onClick={resetEmptyView}
             >
               重置筛选
-            </button>
+            </button>}
           </div>
         )}
       </div>
 
-      <PlaybackPanel
+      {!homeScope && <PlaybackPanel
         days={days}
         poiMap={POI_MAP}
         onJumpToDay={jumpToDay}
-      />
+      />}
 
       {card &&
         createPortal(
@@ -3514,10 +3818,9 @@ const SeichiMapContents = React.memo(function SeichiMapContents({
             selectedDay={selectedDay}
             season={season}
             stamped={cardStamped}
-            coLocatedSiblings={
-              coLocatedLayout.get(card.spot.id)?.siblings ?? []
-            }
+            coLocatedSiblings={layout.siblings}
             onSwitchSibling={switchSibling}
+            onOpenDetails={onOpenDetails ?? (homeScope ? openHomeDetails : undefined)}
             onOpenStampModal={onOpenStampModal}
             onOpenOutFrameModal={onOpenOutFrameModal}
           />,

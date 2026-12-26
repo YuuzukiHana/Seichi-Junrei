@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import { resolveCanonicalPoiId } from '@/data/pois/entity-dedup';
+import { getSoyaBusGeometry } from '@/data/soya-route';
 import type { MapFilterState } from '@/types/store';
 import type {
   DayPlan,
@@ -456,6 +457,7 @@ export interface JourneySegment {
   end: number;
   mercatorFrom: number;
   mercatorTo: number;
+  busPath?: { points: L.LatLngTuple[]; distances: number[] };
 }
 
 export interface JourneyDay {
@@ -471,6 +473,7 @@ export interface JourneySample {
   segment: JourneySegment | null;
   mode: JourneyMode;
   bearingDeg: number;
+  traveledPath?: L.LatLngTuple[];
 }
 
 export function spotCoordinates(spot: Spot): L.LatLngTuple {
@@ -757,8 +760,18 @@ function segmentBetween(from: Spot, to: Spot): JourneySegment | null {
 
   if (Math.abs(east) < 1e-12 && Math.abs(north) < 1e-12) return null;
 
-  const distanceKm =
-    L.latLng(from.lat, from.lng).distanceTo(L.latLng(to.lat, to.lng)) / 1000;
+  const road = getSoyaBusGeometry(from, to);
+  let busPath: JourneySegment['busPath'];
+  if (road && road.length > 1) {
+    const distances = [0];
+    for (let i = 1; i < road.length; i++) {
+      distances.push(distances[i - 1] + L.latLng(road[i - 1]).distanceTo(road[i]));
+    }
+    busPath = { points: road, distances };
+  }
+  const distanceKm = (busPath
+    ? busPath.distances[busPath.distances.length - 1]
+    : L.latLng(from.lat, from.lng).distanceTo(L.latLng(to.lat, to.lng))) / 1000;
 
   return {
     from,
@@ -770,6 +783,7 @@ function segmentBetween(from: Spot, to: Spot): JourneySegment | null {
     end: 1,
     mercatorFrom,
     mercatorTo,
+    busPath,
   };
 }
 
@@ -828,6 +842,7 @@ export function buildJourney(
     );
 
     const weights = segments.map((segment) => {
+      if (segment.busPath) segment.mode = 'train';
       const travel = Math.min(10, Math.sqrt(Math.max(0.25, segment.distanceKm)));
       return (1.15 + travel) * (segment.mode === 'ferry' ? 1.18 : 1);
     });
@@ -883,6 +898,26 @@ export function sampleJourney(day: JourneyDay, progress: number): JourneySample 
   const fraction = clampJourneyProgress(
     (value - segment.start) / Math.max(segment.end - segment.start, 1e-12),
   );
+
+  if (segment.busPath) {
+    const { points, distances } = segment.busPath;
+    const at = fraction * distances[distances.length - 1];
+    let i = 1;
+    while (i < distances.length - 1 && distances[i] < at) i++;
+    const a = points[i - 1], b = points[i];
+    const t = (at - distances[i - 1]) / Math.max(1e-9, distances[i] - distances[i - 1]);
+    const north = mercatorLatitude(b[0]) - mercatorLatitude(a[0]);
+    const east = (b[1] - a[1]) * RADIANS;
+    const position: L.LatLngTuple = [
+      Math.atan(Math.sinh(mercatorLatitude(a[0]) + north * t)) / RADIANS,
+      a[1] + (b[1] - a[1]) * t,
+    ];
+    return {
+      position, segment, mode: segment.mode,
+      bearingDeg: (Math.atan2(east, north) / RADIANS + 360) % 360,
+      traveledPath: [...points.slice(0, i), position],
+    };
+  }
 
   let position: L.LatLngTuple;
   if (fraction <= 0) {

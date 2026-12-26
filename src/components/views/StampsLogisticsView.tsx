@@ -3,6 +3,10 @@ import { POI_MAP, countUniqueEntityStamps } from '@/data/pois/index';
 import { WINTER_LOGISTICS } from '@/data/winter/index';
 import { SUMMER_LOGISTICS } from '@/data/summer/index';
 import { useTravelStore } from '@/store/useTravelStore';
+import {
+  SAMPLE_START_DATES, railSaleDate, tripDateAt, tripDateLabel,
+  tripDayNumber, tripRangeLabel,
+} from '@/utils/tripDates';
 import { StampBookView } from '@/components/stamps';
 import { STAMP_DESIGN_LIST } from '@/types/stamps';
 import type {
@@ -196,7 +200,17 @@ function PassPriceChart({ options }: { options: PassComparisonOption[] }) {
   );
 }
 
-function TicketTable({ tickets }: { tickets: RecommendedTicketItem[] }) {
+function ticketDates(usage: string, start: string): string {
+  const range = /^(?:第|Day\s*)(\d+)(?:–(\d+))?/.exec(usage);
+  if (!range) return usage;
+  const from = Number(range[1]);
+  const to = Number(range[2] ?? range[1]);
+  return from === to
+    ? `Day ${from} · ${tripDateLabel(start, from)}`
+    : `Day ${from}–${to} · ${tripDateAt(start, from)} 至 ${tripDateAt(start, to)}`;
+}
+
+function TicketTable({ tickets, start }: { tickets: RecommendedTicketItem[]; start: string }) {
   const subtotal = tickets.reduce((sum, ticket) => sum + ticket.priceJpy, 0);
 
   return (
@@ -227,7 +241,7 @@ function TicketTable({ tickets }: { tickets: RecommendedTicketItem[] }) {
                 {money(ticket.priceJpy)}
               </td>
               <td data-label="有效期">{ticket.validDays}</td>
-              <td data-label="使用日">{ticket.usageDays}</td>
+              <td data-label="使用日">{ticketDates(ticket.usageDays, start)}</td>
               <td data-label="购买渠道">{ticket.purchaseMethod}</td>
             </tr>
           ))}
@@ -241,6 +255,7 @@ function TicketTable({ tickets }: { tickets: RecommendedTicketItem[] }) {
 }
 
 function PassChapter({ logistics }: { logistics: SeasonLogistics }) {
+  const start = useTravelStore((state) => state.tripStartDates[logistics.season]);
   const recommended = logistics.passComparisons.find(
     (option) => option.recommended,
   );
@@ -316,7 +331,7 @@ function PassChapter({ logistics }: { logistics: SeasonLogistics }) {
           ))}
         </div>
       </div>
-      <TicketTable tickets={logistics.recommendedTicketList} />
+      <TicketTable tickets={logistics.recommendedTicketList} start={start} />
     </article>
   );
 }
@@ -346,7 +361,7 @@ function BookingChart({ calendar }: { calendar: BookingDeadlineItem[] }) {
           .join('。')}
       >
         <title>提前预约日历时间轴</title>
-        <desc>按距各项使用日的提前天数，从长到短排列。</desc>
+        <desc>按建议办理日期由早到晚排列。</desc>
         <path
           d={`M78 30V${endY}`}
           stroke="var(--j-accent)"
@@ -449,16 +464,23 @@ function BookingChart({ calendar }: { calendar: BookingDeadlineItem[] }) {
 }
 
 function BookingChapter({ logistics }: { logistics: SeasonLogistics }) {
+  const start = useTravelStore((state) => state.tripStartDates[logistics.season]);
+  const shifted = start !== SAMPLE_START_DATES[logistics.season];
   const calendar = React.useMemo(
     () =>
       logistics.bookingCalendar
-        .slice()
-        .sort(
-          (left, right) =>
-            right.daysBefore - left.daysBefore ||
-            left.dayNumber - right.dayNumber,
-        ),
-    [logistics],
+        .map((item) => {
+          const useDate = tripDateAt(start, item.dayNumber);
+          // Only sale dates use a calendar month. Keep advance checks and follow-ups
+          // at their stated lead times, even if the note also mentions JR.
+          const sale = item.criticalNote.includes('按JR通常规则，乘车日前一个月同日') ||
+            (item.daysBefore === 31 && item.channel.startsWith('JR') && item.criticalNote.includes('日本时间10:00'));
+          const deadline = sale ? railSaleDate(useDate).sale : tripDateAt(start, item.dayNumber - item.daysBefore);
+          const note = item.criticalNote.replace(/^\d+年\d+月\d+日为办理节点，对应\d+月\d+日的行程。/, '');
+          return { ...item, deadline, useDate, sale, note, daysBefore: tripDayNumber(deadline, useDate) - 1 };
+        })
+        .sort((left, right) => left.deadline.localeCompare(right.deadline) || left.dayNumber - right.dayNumber),
+    [logistics, start],
   );
 
   return (
@@ -468,6 +490,7 @@ function BookingChapter({ logistics }: { logistics: SeasonLogistics }) {
         <div>
           <div className="j-eyebrow">Reservations / Booking calendar</div>
           <h3>把抢票日写进日历</h3>
+          <p className="j-small">按 {tripRangeLabel(start)} 估算办理日。实际开售时间请向运营方确认。</p>
         </div>
       </header>
       <div className="sl-booking-guide">
@@ -503,12 +526,24 @@ function BookingChapter({ logistics }: { logistics: SeasonLogistics }) {
               </div>
               <dl className="j-facts">
                 <div>
+                  <dt>建议办理</dt>
+                  <dd><time dateTime={item.deadline}>{tripDateLabel(item.deadline)}</time>{item.sale ? ' 10:00 JST' : ''}</dd>
+                </div>
+                <div>
+                  <dt>使用日期</dt>
+                  <dd><time dateTime={item.useDate}>{tripDateLabel(item.useDate)}</time></dd>
+                </div>
+                <div>
                   <dt>预约渠道</dt>
                   <dd>{item.channel}</dd>
                 </div>
                 <div>
-                  <dt>关键提醒</dt>
-                  <dd className="j-warning">{item.criticalNote}</dd>
+                  <dt>{shifted ? '样本说明' : '关键提醒'}</dt>
+                  <dd className="j-warning">
+                    {shifted && /\d+月\d+日|周[一二三四五六日]/.test(item.note)
+                      ? <details><summary>原路线日期仅供参考</summary>{item.note}</details>
+                      : item.note}
+                  </dd>
                 </div>
               </dl>
             </li>
@@ -522,9 +557,13 @@ function BookingChapter({ logistics }: { logistics: SeasonLogistics }) {
 function LuggageRoute({
   leg,
   index,
+  start,
+  shifted,
 }: {
   leg: TakkyubinLeg;
   index: number;
+  start: string;
+  shifted: boolean;
 }) {
   const fromLines = wrapSvgText(leg.fromCity, 7);
   const toLines = wrapSvgText(leg.toCity, 7);
@@ -618,14 +657,16 @@ function LuggageRoute({
         </text>
       </svg>
       <figcaption>
-        <strong>轻装理由</strong>
-        <p>{leg.reason}</p>
+        <strong>{tripDateLabel(start, leg.sendDay)}寄出</strong>
+        <p>{tripDateLabel(start, leg.receiveDay)}收取</p>
+        {shifted ? <details><summary>样本寄送说明</summary>{leg.reason}</details> : <p>{leg.reason}</p>}
       </figcaption>
     </figure>
   );
 }
 
 function LuggageChapter({ logistics }: { logistics: SeasonLogistics }) {
+  const start = useTravelStore((state) => state.tripStartDates[logistics.season]);
   const legs = logistics.luggageStrategy
     .slice()
     .sort((left, right) => left.sendDay - right.sendDay);
@@ -636,7 +677,7 @@ function LuggageChapter({ logistics }: { logistics: SeasonLogistics }) {
       <header className="sl-chapter-head">
         <span className="sl-chapter-no">03</span>
         <div>
-          <div className="j-eyebrow">Yamato Takkyubin / ヤマト運輸</div>
+          <div className="j-eyebrow">Yamato Takkyubin / <span lang="ja">ヤマト運輸</span></div>
           <h3>把大件行李寄到下一站</h3>
         </div>
       </header>
@@ -652,6 +693,8 @@ function LuggageChapter({ logistics }: { logistics: SeasonLogistics }) {
             key={`${leg.sendDay}-${leg.fromCity}-${leg.toCity}-${index}`}
             leg={leg}
             index={index}
+            start={start}
+            shifted={start !== SAMPLE_START_DATES[logistics.season]}
           />
         ))}
       </div>
@@ -1022,6 +1065,7 @@ export function StampsLogisticsView({
 }: StampsLogisticsViewProps) {
   const desk = useTravelDesk(onOpenStampModal);
   const setSeason = useTravelStore((state) => state.setSeason);
+  const starts = useTravelStore((state) => state.tripStartDates);
   const { season, collectedStamps, reducedMotion } = desk;
   const logistics = season === 'winter' ? WINTER_LOGISTICS : SUMMER_LOGISTICS;
   const comparison = season === 'winter' ? SUMMER_LOGISTICS : WINTER_LOGISTICS;
@@ -1124,7 +1168,7 @@ export function StampsLogisticsView({
               <span className="sl-season-name">
                 {data.season === 'winter' ? '冬季 · 雪旅' : '夏季 · 青旅'}
               </span>
-              <span className="sl-season-window">{data.dateWindow}</span>
+              <span className="sl-season-window">{tripRangeLabel(starts[data.season])}</span>
               <span className="sl-season-price">{money(data.totalBudgetJpy)}</span>
               <span className="sl-season-state">
                 {season === data.season ? '✓ 当前季节' : '切换至本季'}
@@ -1135,6 +1179,9 @@ export function StampsLogisticsView({
         <div className="sl-season-summary" aria-live="polite">
           <div className="j-note">
             <strong>{season === 'winter' ? '冬季' : '夏季'}交通策略</strong>
+            {starts[season] !== SAMPLE_START_DATES[season] && (
+              <p>票券使用日和预约提醒已按出发日计算。原方案文字、票价和班次参考 {tripRangeLabel(SAMPLE_START_DATES[season])}。</p>
+            )}
             <p>{logistics.strategySummary}</p>
           </div>
           <p className="j-small">

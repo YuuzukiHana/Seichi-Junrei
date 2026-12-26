@@ -134,7 +134,7 @@
     .site-header,
     .app-header,
     .top-nav,
-    .app-shell > header,
+    .app-shell > header:not(.sj-topbar),
     #root > header,
     header[role='banner'],
     [data-mobile-header]
@@ -689,7 +689,7 @@
     background: var(--accent-primary);
     box-shadow: 0 1px 4px rgba(15, 25, 45, 0.14);
     color: var(--bg-elevated);
-    font-family: system-ui, sans-serif;
+    font-family: var(--font-sans);
     font-size: 10px;
     font-weight: 750;
     font-variant-numeric: tabular-nums;

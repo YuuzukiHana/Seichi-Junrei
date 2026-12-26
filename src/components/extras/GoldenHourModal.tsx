@@ -2,13 +2,13 @@ import * as React from 'react';
 
 import { REGION_META } from '../../types/travel';
 import type { Season } from '../../types/travel';
+import { useTravelStore } from '@/store/useTravelStore';
+import { FIRST_TRIP_DATE, tripDateAt, tripDayNumber, tripRangeLabel } from '@/utils/tripDates';
 
 import {
-  GOLDEN_HOUR_ANCHOR_INDEX,
   GOLDEN_HOUR_DATE_COUNT,
   GOLDEN_HOUR_LIGHT_LABELS,
   GOLDEN_HOUR_REFERENCES,
-  GOLDEN_HOUR_SEASONS,
   GOLDEN_HOUR_SPOTS,
   MIYAJIMA_FLOAT_MIN_CM,
   MIYAJIMA_WALK_MAX_CM,
@@ -21,8 +21,8 @@ import {
   formatJstTime,
   formatTideSampleHours,
   getGoldenHourAccessNotice,
-  getGoldenHourDateIndex,
   getMiyajimaTide,
+  getMiyajimaTideSourceUrl,
   getSeasonalSunsetWindow,
   isCompleteSolarDay,
   normalizeAzimuth,
@@ -115,6 +115,17 @@ function fmtBoundary(minute: number): string {
 
 function shortDate(date: string): string {
   return date.slice(5).replace('-', '/');
+}
+
+// 15 extra days on either side of the 30-day trip. The slider covers the whole
+// trip even when a different day was selected before opening the tool.
+function lightCalendar(start: string, day: number) {
+  const firstDate = start < '0001-01-16' ? FIRST_TRIP_DATE
+    : start > '9999-11-17' ? '9999-11-02' : tripDateAt(start, -14);
+  return {
+    firstDate, lastDate: tripDateAt(firstDate, GOLDEN_HOUR_DATE_COUNT),
+    anchor: tripDateAt(start, day),
+  };
 }
 
 function dateLabel(date: string): string {
@@ -1044,19 +1055,24 @@ function SeasonComparison({
   season: Season;
   onSeason: (season: Season) => void;
 }) {
+  const starts = useTravelStore((state) => state.tripStartDates);
   const windows = React.useMemo(
     () => ({
-      winter: getSeasonalSunsetWindow(spot.lat, spot.lng, 'winter'),
-      summer: getSeasonalSunsetWindow(spot.lat, spot.lng, 'summer'),
+      winter: getSeasonalSunsetWindow(spot.lat, spot.lng, 'winter', {
+        comparisonStart: starts.winter, comparisonEnd: tripDateAt(starts.winter, 30),
+      }),
+      summer: getSeasonalSunsetWindow(spot.lat, spot.lng, 'summer', {
+        comparisonStart: starts.summer, comparisonEnd: tripDateAt(starts.summer, 30),
+      }),
     }),
-    [spot.lat, spot.lng],
+    [spot.lat, spot.lng, starts],
   );
 
   return (
     <section className="gh-card">
       <div className="gh-section-title">
         <h3>双季日落对照</h3>
-        <span className="gh-micro">2027 · 海平面</span>
+        <span className="gh-micro">行程 30 日 · 海平面</span>
       </div>
       <div className="gh-season-comparison">
         {(['winter', 'summer'] as const).map((value) => {
@@ -1073,7 +1089,7 @@ function SeasonComparison({
             >
               <span>
                 {value === 'winter' ? '冬季' : '夏季'}
-                {' · '}{shortDate(window.fromDate)}–{shortDate(window.toDate)}
+                {' · '}{tripRangeLabel(window.fromDate)}
               </span>
               <strong>{window.earliest}–{window.latest}</strong>
               <small>
@@ -1145,16 +1161,17 @@ function SpotNotes({
 function CalendarControl({
   season,
   date,
+  config,
   onDate,
   onSeason,
 }: {
   season: Season;
   date: string;
+  config: ReturnType<typeof lightCalendar>;
   onDate: (date: string) => void;
   onSeason: (season: Season) => void;
 }) {
-  const config = GOLDEN_HOUR_SEASONS[season];
-  const index = getGoldenHourDateIndex(date, season);
+  const index = tripDayNumber(config.firstDate, date) - 1;
   const [editingDate, setEditingDate] = React.useState(date);
 
   React.useEffect(() => {
@@ -1226,7 +1243,7 @@ function CalendarControl({
           type="button"
           className="gh-reset-date"
           disabled={date === config.anchor}
-          onClick={() => setIndex(GOLDEN_HOUR_ANCHOR_INDEX)}
+          onClick={() => onDate(config.anchor)}
         >
           返回 {shortDate(config.anchor)}
         </button>
@@ -1346,8 +1363,11 @@ function GoldenHourWorkspace({
   onClose: () => void;
 }) {
   const [season, setSeason] = React.useState<Season>(initialSeason);
+  const starts = useTravelStore((state) => state.tripStartDates);
+  const selectedDay = useTravelStore((state) => state.selectedDay);
+  const calendar = lightCalendar(starts[season], selectedDay);
   const [date, setDate] = React.useState(
-    () => GOLDEN_HOUR_SEASONS[initialSeason].anchor,
+    () => calendar.anchor,
   );
   const [spot, setSpot] = React.useState<GoldenHourSpotEntry>(
     () => GOLDEN_HOUR_SPOTS[0]!,
@@ -1465,7 +1485,7 @@ function GoldenHourWorkspace({
   const switchSeason = (next: Season) => {
     if (next === season) return;
     setSeason(next);
-    setDate(GOLDEN_HOUR_SEASONS[next].anchor);
+    setDate(tripDateAt(starts[next], selectedDay));
     setSelection(null);
   };
 
@@ -1478,8 +1498,7 @@ function GoldenHourWorkspace({
   };
 
   const handleDate = (next: string) => {
-    const config = GOLDEN_HOUR_SEASONS[season];
-    if (next < config.firstDate || next > config.lastDate) return;
+    if (next < calendar.firstDate || next > calendar.lastDate) return;
     setDate(next);
   };
 
@@ -1552,6 +1571,7 @@ function GoldenHourWorkspace({
               <SpotSelect spot={spot} onSelect={chooseSpot} />
               <CalendarControl
                 season={season}
+                config={calendar}
                 date={date}
                 onDate={handleDate}
                 onSeason={switchSeason}
@@ -1564,7 +1584,7 @@ function GoldenHourWorkspace({
                   <div className="gh-location">
                     <div>
                       <span className="gh-kicker">
-                        {REGION_META[spot.region].nameZh} · {spot.nameJa}
+                        {REGION_META[spot.region].nameZh} · <span lang="ja">{spot.nameJa}</span>
                       </span>
                       <h3>{spot.nameZh}</h3>
                       <p>
@@ -1631,6 +1651,15 @@ function GoldenHourWorkspace({
                     sun={day}
                     onTime={setSelection}
                   />
+                )}
+                {spot.id === 'miyajima-itsukushima' && !tide && (
+                  <section className="gh-card">
+                    <h3>宫岛潮位 · 当日暂无资料</h3>
+                    <p className="gh-small">
+                      本地未收录 {dateLabel(date)} 的广岛港预报。请查阅出行当日的潮位表，确认潮位和现场通行条件。
+                    </p>
+                    <ExternalLink href={getMiyajimaTideSourceUrl(date)}>查询日本气象厅当日潮表</ExternalLink>
+                  </section>
                 )}
 
                 <SeasonComparison

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isAndroidNativeApp, saveAndroidFile } from '../../utils/nativeBridge';
 import {
   PACKING_CATEGORIES,
   SEASON_COMPARISON_RADAR,
@@ -2429,7 +2430,7 @@ function makeCanvasContext(canvas: HTMLCanvasElement): CanvasContext {
 }
 
 /** 日本标准明信片 148:100 比例，正背两面以 2 倍尺寸上下合印。 */
-async function downloadPostcard(spec: PostcardSpec): Promise<void> {
+async function downloadPostcard(spec: PostcardSpec): Promise<string> {
   if (document.fonts) await document.fonts.ready;
   const canvas = document.createElement('canvas');
   canvas.width = PNG_WIDTH;
@@ -2464,6 +2465,7 @@ async function downloadPostcard(spec: PostcardSpec): Promise<void> {
     }, 'image/png');
   });
 
+  if (isAndroidNativeApp()) return saveAndroidFile('seichi-junrei-postcard.png', blob);
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -2476,6 +2478,7 @@ async function downloadPostcard(spec: PostcardSpec): Promise<void> {
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
+  return '明信片已生成，已向浏览器发起下载。';
 }
 
 function PostcardFace({
@@ -2683,11 +2686,11 @@ function PostcardStudio({ allPois, collectedStamps, season, active }: PostcardSt
     setExportError(false);
     setExportStatus('');
     try {
-      await downloadPostcard(current);
-      setExportStatus('明信片已生成，已向浏览器发起下载。');
-    } catch {
+      setExportStatus(await downloadPostcard(current));
+    } catch (error) {
       setExportError(true);
-      setExportStatus('PNG 导出失败，请确认浏览器允许画布绘制和文件下载后重试。');
+      setExportStatus(isAndroidNativeApp() && error instanceof Error
+        ? error.message : 'PNG 导出失败，请确认浏览器允许画布绘制和文件下载后重试。');
     } finally {
       exportLock.current = false;
       setExporting(false);

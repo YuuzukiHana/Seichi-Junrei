@@ -1,5 +1,4 @@
 // @vitest-environment node
-// 本次交付依据内联契约进行静态核对，未在当前会话执行 TypeScript 编译或 Vitest。
 
 import {
   afterEach,
@@ -14,6 +13,7 @@ import * as lzStringModule from 'lz-string';
 import { ALL_POIS, POI_MAP } from '../../src/data/pois/index';
 import { WINTER_DAYS } from '../../src/data/winter/index';
 import { SUMMER_DAYS } from '../../src/data/summer/index';
+import { dateTripDays } from '../../src/utils/tripDates';
 
 import {
   CURRENT_ITINERARY_BASELINE_FINGERPRINT,
@@ -433,6 +433,49 @@ function createLargePayload(length: number): SharePayload {
 }
 
 describe('本地旅行存档与分享预览', () => {
+  it('日期在两季独立保存，刷新和撤销保持路线与备注，重置本季保留出发日', async () => {
+    const initial = (await reloadStore()).useTravelStore;
+    const originalDates = initial.getState().tripStartDates;
+    initial.getState().updateSpotNote('winter', WINTER_PLAN.day, 0, '改期前的笔记');
+    expect(initial.getState().setTripStartDate('winter', '2031-02-29')).toBe(false);
+    expect(initial.getState().setTripStartDate('winter', '2031-12-31')).toBe(true);
+    expect(initial.getState().tripStartDates.summer).toBe(originalDates.summer);
+    const store = (await reloadStore()).useTravelStore;
+    expect(store.getState().itineraries.winter[1].dateLabel).toBe('2032年1月1日（周四）');
+    expect(currentWinterNote(store.getState())).toBe('改期前的笔记');
+    store.getState().undo();
+    expect(store.getState().tripStartDates).toEqual(originalDates);
+    store.getState().redo();
+    expect(store.getState().tripStartDates.winter).toBe('2031-12-31');
+    store.getState().resetSeasonItinerary('winter');
+    expect(store.getState().itineraries.winter[29].dateISO).toBe('2032-01-29');
+  });
+
+  it('日期可通过分享和 JSON 跨设备还原，预览不改日期，旧分享保留当前日期', async () => {
+    const store = (await reloadStore()).useTravelStore;
+    const dates = { winter: '2028-02-29', summer: '2032-06-30' };
+    const original = store.getState().tripStartDates;
+    const payload = { ...createFullPayload(true), tripStartDates: dates };
+    const result = decodeSharePayloadDetailed(encodeSharePayload(payload));
+    expect(result.encodedBaseline).toBe(CURRENT_ITINERARY_BASELINE_FINGERPRINT);
+    expect(result.baselineMismatch).toBe(false);
+    expect(result.payload?.tripStartDates).toEqual(dates);
+    expect(compactSharePayload(payload).tripStartDates).toEqual(dates);
+    expect(store.getState().stageShareImport(result.payload!)).toBe(true);
+    expect(store.getState().tripStartDates).toEqual(original);
+    expect(store.getState().confirmPendingShareImport()).toBe(true);
+    expect(store.getState().tripStartDates).toEqual(dates);
+    const json = store.getState().exportStateJson();
+    expect(store.getState().restorePreImportBackup()).toBe(true);
+    expect(store.getState().tripStartDates).toEqual(original);
+    expect(store.getState().importStateJson(json).ok).toBe(true);
+    expect(store.getState().tripStartDates).toEqual(dates);
+    expect(store.getState().importFromSharePayload(createFullPayload()).status).toBe('imported');
+    expect(store.getState().tripStartDates).toEqual(dates);
+    expect(store.getState().importStateJson(json.replace('2028-02-29', '2029-02-29')).ok).toBe(false);
+    expect(store.getState().tripStartDates).toEqual(dates);
+  });
+
   it('正常刷新后完整保留景点备注和撤销记录', async () => {
     const first = await reloadStore();
     const note = '本地记录\n下午三点乘车，带上相机 📷';
@@ -876,7 +919,9 @@ describe('本地旅行存档与分享预览', () => {
       (day) => day.day !== WINTER_PLAN.day,
     )!;
 
-    expect(getPlan(state, 'winter', unchanged.day)).toEqual(unchanged);
+    expect(getPlan(state, 'winter', unchanged.day)).toEqual(
+      dateTripDays([unchanged], state.tripStartDates.winter)[0],
+    );
   });
 
   it('无效分享数据无法改变当前状态或已存在的预览', async () => {
@@ -994,7 +1039,7 @@ describe('本地旅行存档与分享预览', () => {
     const state = module.useTravelStore.getState();
 
     expect(state.pendingShareImport).not.toBeNull();
-    expect(state.itineraries.winter).toEqual(WINTER_DAYS);
+    expect(state.itineraries.winter).toEqual(dateTripDays(WINTER_DAYS, state.tripStartDates.winter));
     expect(state.preImportBackup).toBeNull();
     expect(browser.localStorage.length).toBe(0);
   });
@@ -1509,6 +1554,41 @@ describe('Compact Wire v1 无损分享编码', () => {
       stamps: [],
     });
   });
+
+  it.each([
+    ['android', 'https://localhost/?token=local#day-1'],
+    ['android', 'https://custom-webview.example/app/?share=old#map'],
+    ['ios', 'capacitor://localhost/index.html?token=local#day-1'],
+    ['web', 'https://localhost/?share=old#map'],
+  ])('从 %s 的 %s 分享时使用公开站点并去掉本机参数', (platform, href) => {
+    vi.stubGlobal('window', {
+      location: { href },
+      Capacitor: platform === 'web' ? undefined : {
+        isNativePlatform: () => true,
+        getPlatform: () => platform,
+      },
+    });
+
+    const payload = createFullPayload();
+    const url = new URL(buildShareUrl(payload));
+    expect(url.origin + url.pathname).toBe('https://yuuzukihana.github.io/Seichi-Junrei/');
+    expect(url.hash).toBe('');
+    expect([...url.searchParams.keys()]).toEqual(['share']);
+    expect(decodeSharePayload(url.searchParams.get('share')!)).toStrictEqual(payload);
+  });
+
+  it.each(['https://travel.example.jp/route/', 'http://localhost:4303/'])(
+    '网页分享沿用当前部署路径 %s、参数和片段',
+    (base) => {
+      browser.location.href = base + '?tab=map&share=old#day-2';
+      const payload = createFullPayload();
+      const url = new URL(buildShareUrl(payload));
+      expect(url.origin + url.pathname).toBe(base);
+      expect(url.searchParams.get('tab')).toBe('map');
+      expect(url.hash).toBe('#day-2');
+      expect(decodeSharePayload(url.searchParams.get('share')!)).toStrictEqual(payload);
+    },
+  );
 
   it('分享地址保留其他参数和片段，并移除网址中的登录信息', () => {
     const payload = createFullPayload();
@@ -2090,8 +2170,8 @@ describe('Compact Wire v1 跨版本行程基线指纹保护', () => {
     expect(imported.pendingShareImport).toBeNull();
     expect(imported.season).toBe('summer');
     expect(imported.timeOfDay).toBe('night');
-    expect(imported.itineraries.winter).toEqual(WINTER_DAYS);
-    expect(imported.itineraries.summer).toEqual(SUMMER_DAYS);
+    expect(imported.itineraries.winter).toEqual(dateTripDays(WINTER_DAYS, imported.tripStartDates.winter));
+    expect(imported.itineraries.summer).toEqual(dateTripDays(SUMMER_DAYS, imported.tripStartDates.summer));
     expect(imported.collectedStamps).toEqual({});
     expect(imported.preImportBackup?.season).toBe(before.season);
     expect(imported.preImportBackup?.itineraries).toEqual(

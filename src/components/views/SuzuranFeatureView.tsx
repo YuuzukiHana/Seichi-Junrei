@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { SoyaShortcut } from './SoyaGuide';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { POI_MAP, SUZURAN_DATA } from '@/data/pois/index';
 import { SuzuranSprigSvg, WaveSeigaihaDivider } from '@/assets/svg/JapanArtDecor';
@@ -605,6 +606,7 @@ export function SuzuranFeatureView({
                     <h3>{current.nameZh}</h3>
                     <p className="sz-ja" lang="ja">{current.nameJa}</p>
                   </header>
+                  {current.id === 'suzuran-soya-cape' && <SoyaShortcut />}
                   <div className="sz-date">
                     <strong>{current.chapter}</strong>
                     <span>{current.storyDate}</span>

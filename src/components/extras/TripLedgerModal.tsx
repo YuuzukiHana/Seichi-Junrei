@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isAndroidNativeApp, saveAndroidFile } from '../../utils/nativeBridge';
 import type { Season } from '../../types/travel';
 
 export interface TripLedgerModalProps {
@@ -2217,7 +2218,7 @@ function BackupPanel({
     status === 'ready' ||
     (status === 'unavailable' && book.entries.length > 0);
 
-  const sendFile = (kind: 'csv' | 'json' | 'recovery') => {
+  const sendFile = async (kind: 'csv' | 'json' | 'recovery') => {
     const suffix = fileDate();
     let text: string;
     let mime: string;
@@ -2239,6 +2240,16 @@ function BackupPanel({
     }
 
     setExportText(null);
+
+    if (isAndroidNativeApp()) {
+      try {
+        notify(await saveAndroidFile(filename, new Blob([text], { type: mime })));
+      } catch (error) {
+        setExportText(text);
+        notify(error instanceof Error ? error.message : '未能保存文件，可在下方复制完整内容。', true);
+      }
+      return;
+    }
 
     if (downloadText(text, filename, mime)) {
       notify(`已发起下载，文件名为 ${filename}`);

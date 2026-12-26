@@ -3,6 +3,8 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import type { Season } from '../../types/travel';
+import { useTravelStore } from '@/store/useTravelStore';
+import { railSaleDate, tripDateAt } from '@/utils/tripDates';
 import {
   RAIL_FERRY_ROUTES,
   SUNRISE_CABIN_GUIDES,
@@ -202,13 +204,8 @@ function calculateSaleDates(value: string): SaleDates | null {
     return null;
   }
 
-  const previousMonthDays = new Date(
-    Date.UTC(year, month - 1, 0),
-  ).getUTCDate();
-  const adjusted = day > previousMonthDays;
-  const saleTimestamp = adjusted
-    ? Date.UTC(year, month - 1, 1)
-    : Date.UTC(year, month - 2, day);
+  const { adjusted, sale } = railSaleDate(value);
+  const saleTimestamp = Date.parse(sale + 'T00:00:00Z');
 
   return {
     sale: dateText(saleTimestamp),
@@ -999,7 +996,8 @@ function RouteBoard({
 }
 
 function SaleCalendar() {
-  const [departure, setDeparture] = React.useState('');
+  const planned = useTravelStore((state) => tripDateAt(state.tripStartDates[state.season], state.selectedDay));
+  const [departure, setDeparture] = React.useState(planned);
   const dates = calculateSaleDates(departure);
 
   return (
@@ -1007,7 +1005,7 @@ function SaleCalendar() {
       <div className="rft-eyebrow">BOOKING CALENDAR</div>
       <h3>开售日期计算器</h3>
       <p>
-        填写列车从东京、高松或出云市始发的日期。跨午夜从中途站上车时，按列车始发日计算。
+        已填入所选行程日，跨午夜从中途站上车时，请改为列车从东京、高松或出云市始发的日期。
       </p>
       <label className="rft-field">
         <span>列车始发日（日本当地日期）</span>
@@ -1508,7 +1506,7 @@ function ReturnDetail({
           <div>
             <div className="rft-eyebrow">RETURN WINDOW</div>
             <h3>{guide.location}</h3>
-            <p>{route.nameJa}</p>
+            <p lang="ja">{route.nameJa}</p>
           </div>
           <div className="rft-buffer">
             <span>建议换乘缓冲</span>

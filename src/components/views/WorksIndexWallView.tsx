@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { SoyaShortcut } from './SoyaGuide';
 import {
   POI_MAP,
   RESOLVED_WORKS_CATALOG,
@@ -197,9 +198,9 @@ const journalStyles = `
   --j-warm:#a44e3d;
   --j-gold:#936525;
   --j-shadow:0 9px 26px rgba(32,58,73,.055);
-  --j-serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",Georgia,serif;
-  --j-sans:"Noto Sans SC","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
-  --j-mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --j-serif:var(--font-serif);
+  --j-sans:var(--font-sans);
+  --j-mono:var(--font-mono);
   --j-pad:clamp(14px,2.7vw,32px);
   width:100%;
   min-width:0;
@@ -717,6 +718,12 @@ function WorkCard({ entry, desk }: { entry: CatalogRow; desk: TravelDesk }) {
         </p>
       )}
       <p className="ww-story">{work.synopsisNote}</p>
+      {(work.id === 'mimosa-no-kokuhaku' || work.id === 'suzuran') && (
+        <>
+          {work.id === 'mimosa-no-kokuhaku' && <p className="ww-story">{work.thematicEasterEggNote}</p>}
+          <SoyaShortcut />
+        </>
+      )}
       {thematic ? (
         <aside className="ww-inspiration">
           <h4>主题灵感 / 氛围彩蛋特辑</h4>

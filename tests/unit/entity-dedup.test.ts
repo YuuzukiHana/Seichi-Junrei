@@ -16,9 +16,9 @@ import {
 import { useTravelStore } from '../../src/store/useTravelStore';
 
 describe('扩库物理实体去重、同址取景分离与旧 ID 兼容性', () => {
-  it('不删除任何旧 ID，ALL_POIS 与 POI_MAP 完整保留全部 500 条记录（原 484 + 16 音乐巡礼）', () => {
-    expect(ALL_POIS.length).toBe(500);
-    expect(Object.keys(POI_MAP).length).toBe(500);
+  it('保留原 500 条记录，在末尾追加 3 个稚内至宗谷岬交通点', () => {
+    expect(ALL_POIS.length).toBe(503);
+    expect(Object.keys(POI_MAP).length).toBe(503);
 
     for (const [aliasId, canonicalId] of Object.entries(POI_ENTITY_ALIASES)) {
       expect(POI_MAP[aliasId]).toBeDefined();
@@ -29,8 +29,8 @@ describe('扩库物理实体去重、同址取景分离与旧 ID 兼容性', () 
     }
   });
 
-  it('PRIMARY_ENTITY_POIS 严格过滤全部 11 条同实体重复别名（如伊东屋/海游馆/鹤茶屋），保留 489 处独立实体', () => {
-    expect(PRIMARY_ENTITY_POIS.length).toBe(489);
+  it('PRIMARY_ENTITY_POIS 严格过滤全部 11 条同实体重复别名（如伊东屋/海游馆/鹤茶屋），保留 492 处独立实体', () => {
+    expect(PRIMARY_ENTITY_POIS.length).toBe(492);
     expect(
       PRIMARY_ENTITY_POIS.some((spot) => isAliasPoiId(spot.id)),
     ).toBe(false);

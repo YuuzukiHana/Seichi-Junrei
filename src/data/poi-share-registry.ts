@@ -507,6 +507,9 @@ export const SHARE_POI_REGISTRY_APPENDED: readonly string[] = [
   "poi-music-mitaka-yumeno-gallery",
   "poi-music-odaiba-decks",
   "poi-music-senzokuike-bokuyaba",
+  "poi-hokkaido-wakkanai-terminal",
+  "poi-hokkaido-soya-return",
+  "poi-hokkaido-wakkanai-station",
 ] as const;
 
 export const SHARE_POI_REGISTRY: readonly string[] = [

@@ -343,8 +343,8 @@ export function TodayGlanceCard({
   const widget = useWidgetSync(snapshot);
 
   useBeforePaint(() => {
-    applyOledNightAttribute(oledNight);
-  }, [oledNight]);
+    applyOledNightAttribute(oledNight && timeOfDay === 'night');
+  }, [oledNight, timeOfDay]);
 
   const handleToggleOledNight = () => {
     saveOledNightPreference(!oledNight);

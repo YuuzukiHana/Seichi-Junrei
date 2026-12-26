@@ -1,12 +1,13 @@
 import type { DayPlan } from '@/types/travel';
+import { soyaBudget, soyaStops, soyaTransfers } from '../soya-route';
 
 // 金额单位为日元。住宿按1名成人独住整间计，出租车按整车计，宅急便按单件大箱计。
 // JR在来线、新干线、巴士及流冰观光船分别计入成人票款，特急含普通车指定席费用。
 // 每日总额 = 整间住宿 + 各段交通 + 当日交寄行李 + 单人餐饮甜品及门票。
-// 票价与班次采用冬季行程规划值，未联网核验2027年出行日的实际售票记录。
+// 票价与班次采用冬季行程规划值，不代表任意出行日的实时售价。
 // 朝里站采用钦点POI速查表中小樽市登记的JR朝里站条目，函馆本线分别写入进出站交通段。
 // D30 惠比寿至东京电讯港按JR埼京线与临海线的运营区间拆分，直通车无需在大崎出闸。
-// D26–D30 合计234,220日元，含住宿108,000、交通88,520、宅急便3,400、餐饮及门票34,300。
+// D26–D30 合计234,330日元，含住宿108,000、交通88,630、宅急便3,400、餐饮及门票34,300。
 
 export const WINTER_DAYS_26_30: DayPlan[] = [
   {
@@ -302,22 +303,15 @@ export const WINTER_DAYS_26_30: DayPlan[] = [
     day: 28,
     season: 'winter',
     dateLabel: '2月18日',
-    title: '北纬45°31′，宗谷岬的《铃兰》终章',
-    subtitle: '沿宗谷本线抵达稚内，在日本最北端之地碑前听冬日海风',
+    title: '稚内往返宗谷岬 · 两部小说的最北端',
+    subtitle: '《铃兰盛放于余白》与《含羞草的告白》· 从稚内站前到日本最北端之地碑',
     region: 'hokkaido',
     baseCity: '稚内',
     trainLivery: 'hokuto-hokkaido',
-    paceSummary: '从旭川站乘上午的特急宗谷号，经名寄、音威子府和幌延北上稚内。抵达后先到站前巴士总站确认宗谷岬往返班次，利用午后日照完成极北巡礼，傍晚返回稚内住宿。',
-    weatherSeasonalNote: '宗谷岬冬季的吹雪、风寒、国道238号交通管制和低能见度均会影响往返。出发前同时确认去程、返程与道路开放状态，若其中一项无法落实，留在稚内市区并使用次日上午的天气缓冲。',
+    paceSummary: '旭川 09:00 乘特急宗谷号，12:42 抵达稚内。站前 1 号乘车处 13:30 出发，14:20 到宗谷岬。15:20 回程，16:18 返回稚内。取行李后步行回站前酒店，核实次日列车。',
+    weatherSeasonalNote: '先确认去回两程运行和国道 238 号通行情况。吹雪、低能见度或道路封闭时留在稚内，不登封闭的山丘。班次为参考，出行前请复核当天公告。',
     spots: [
-      {
-        poiId: 'poi-hokkaido-soya-cape',
-        timeSlot: '14:20–14:45',
-        stayMinutes: 25,
-        highlight: '在北纬45°31′22″附近的白色三角形日本最北端之地碑前完成《铃兰》极北终章。想起青森港傍晚的渡轮、函馆的坡道与灯火、支笏湖对岸的樽前山、札幌七号座舱和小樽运河边的玻璃铃兰，最后听一会儿宗谷海峡的风。',
-        mealOrDessertNote: '旭川早餐预算1,000日元，列车午餐1,400日元，稚内热饮及点心500日元，晚餐选热海鲜锅或熟食定食，预算2,400日元。',
-        customNote: '以冬季实际返程班次决定停留时长。只在碑前已清雪并开放的平地活动，避开覆雪草坡、海边岩石和封闭道路。拍照后至少提前10分钟回到返程站牌，远方岛影随当天能见度变化。',
-      },
+      ...soyaStops('winter'),
     ],
     transports: [
       {
@@ -330,51 +324,9 @@ export const WINTER_DAYS_26_30: DayPlan[] = [
         passCovered: false,
         note: '退房后在站内购入午餐和热饮，08:30前后完成候车准备。',
       },
-      {
-        from: '旭川站',
-        to: '稚内站',
-        mode: 'limited-express',
-        lineName: 'JR宗谷本线・特急宗谷号（宗谷）',
-        durationMin: 220,
-        costJpy: 9110,
-        passCovered: false,
-        reservationRequired: true,
-        note: '选上午9时前后经过旭川的北行特急，目标12:40前后抵达稚内。成人单程费用含普通乘车券和指定席特急券。列车晚点时提前查询宗谷巴士的午后班次。',
-      },
+      ...soyaTransfers(false),
       {
         from: '稚内站',
-        to: '稚内站前巴士总站',
-        mode: 'walk',
-        lineName: 'KITAcolor站前综合设施通道',
-        durationMin: 5,
-        costJpy: 0,
-        passCovered: false,
-        note: '先到宗谷巴士窗口核对当日返程时刻、乘车位置及道路通行情况。时间充足时再到酒店寄存背包。',
-      },
-      {
-        from: '稚内站前巴士总站',
-        to: '宗谷岬',
-        mode: 'bus',
-        lineName: '宗谷巴士・天北宗谷岬线',
-        durationMin: 50,
-        costJpy: 1600,
-        passCovered: false,
-        reservationRequired: false,
-        note: '按1名成人单程1,600日元计费，目标13:30前后发车、14:20前后抵达岬角。上车前确认返程仍按冬季班表运行。',
-      },
-      {
-        from: '宗谷岬',
-        to: '稚内站前巴士总站',
-        mode: 'bus',
-        lineName: '宗谷巴士・天北宗谷岬线稚内方向',
-        durationMin: 50,
-        costJpy: 1600,
-        passCovered: false,
-        reservationRequired: false,
-        note: '成人返程单程票1,600日元。预留至少10分钟提前候车，优先乘坐已确认的日间返程班次。风雪加剧时及时结束摄影，按现场运行公告返回稚内。',
-      },
-      {
-        from: '稚内站前巴士总站',
         to: '稚内站前酒店',
         mode: 'walk',
         lineName: '中央二丁目站前街道',
@@ -393,9 +345,8 @@ export const WINTER_DAYS_26_30: DayPlan[] = [
       estimatedNightJpy: 18000,
       bookingTip: '按1名成人独住整间的含税价格选择可取消房型，预先确认行李寄存与晚到手续。馆内温泉为公共大浴场，本晚不计入六晚专属私汤住宿。',
     },
-    dayPlanB: '列车抵达过晚、宗谷岬巴士减班或国道封闭时，取消当日岬角往返，在稚内站综合设施和市中心暖身，将两段巴士票款移至第29天实际补访时结算。若次日仍有吹雪警报，在稚内记录极北终章手帐，并按铁路运行公告南返。',
-    // 住宿18000 + 交通12310 + 餐饮5300
-    estimatedDailyCostJpy: 35610,
+    dayPlanB: '如错过 13:30 或遇风雪，留在稚内。次日上午天气稳定，可用 09:30→10:20、11:04→12:04 的往返替代稚内港散步，确认南返列车后再出发。巴士预算只计一次。',
+    estimatedDailyCostJpy: soyaBudget(18000, 5300),
   },
   {
     day: 29,

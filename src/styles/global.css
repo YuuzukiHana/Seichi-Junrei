@@ -7,7 +7,7 @@
     scroll-behavior: smooth;
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
-    font-family: 'Noto Sans SC', 'Noto Sans JP', system-ui, sans-serif;
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     overflow-x: clip;
   }
@@ -26,6 +26,48 @@
     box-sizing: border-box;
     border-color: var(--border-hairline);
   }
+}
+
+/* A font inherited from the Chinese parent is already resolved. Re-evaluate it
+   at each language boundary, including those inside a component's own <style>. */
+html :where([lang|='zh'], [lang|='ja']) {
+  font-family: var(--font-sans);
+}
+
+html [lang|='ja'] {
+  --jh-serif: var(--font-ja-serif);
+  --jt-serif: var(--font-ja-serif);
+  --j-serif: var(--font-ja-serif);
+  --j-sans: var(--font-ja-sans);
+  line-break: strict;
+}
+
+.jh-view [lang|='ja'],
+.jt-studio .jt-jp[lang|='ja'],
+.jt-studio .jt-address-card strong[lang|='ja'],
+.vertical-jp[lang|='ja'] {
+  font-family: var(--font-ja-serif);
+}
+
+.jt-studio input[lang|='ja'] {
+  font-family: var(--font-ja-sans);
+}
+
+/* The independently loaded tool dialogs set their own type stacks. Keep
+   the same family roles without overriding icon, stamp or numeric styles. */
+html dialog:is(.clo-dialog, .fcm, .sjx, .pcc-dialog, .ofs-modal, [data-travel-command-dialog]),
+html :is(.rpc-modal, .rft) {
+  font-family: var(--font-sans);
+}
+
+html .ocg-root { --ocg-heading-font: var(--font-serif); --ocg-body-font: var(--font-sans); }
+html .stg-dialog { --stg-serif: var(--font-serif); --stg-sans: var(--font-sans); }
+html .tj-root { --tj-serif: var(--font-serif); --tj-sans: var(--font-sans); }
+html dialog.sjx { --sjx-serif: var(--font-serif); }
+html dialog.pcc-dialog { --pcc-serif: var(--font-serif); }
+
+html :is(.stg-ja-name, .fcm-ja-title, .ocg-japanese)[lang|='ja'] {
+  font-family: var(--font-ja-serif);
 }
 
 /* Subtle SVG noise washi paper texture layer */
@@ -86,8 +128,8 @@
 }
 
 /* Leaflet visual polish */
-.leaflet-container {
-  font-family: 'Noto Sans SC', 'Noto Sans JP', sans-serif !important;
+html .leaflet-container {
+  font-family: var(--font-sans);
   background: var(--bg-tint) !important;
 }
 
