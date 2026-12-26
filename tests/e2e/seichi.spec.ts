@@ -415,6 +415,29 @@ test.describe('Seichi-Junrei 可重复双端 UI 回归与性能基线（隔离 S
 test.describe('真实 PWA Service Worker 缓存与 390×844 断网韧性验收', () => {
   test.use({ serviceWorkers: 'allow' });
 
+  test('SW 接管后直接打开贴图清单、缩略图和高清图仍返回原文件', async ({ page }) => {
+    await stubExternalNetwork(page);
+    await page.goto('./', { waitUntil: 'domcontentloaded' });
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+
+    const manifest = await page.goto('./stickers/manifest.json');
+    expect(manifest?.ok()).toBe(true);
+    expect(manifest?.headers()['content-type']).toContain('application/json');
+    const { items } = await manifest!.json();
+    expect(items.length).toBeGreaterThan(0);
+    for (const path of [items[0].thumbPath, items[0].fullPath]) {
+      const image = await page.goto(`./${path}`);
+      expect(image?.ok()).toBe(true);
+      expect(image?.headers()['content-type']).toContain('image/webp');
+      await expect.poll(() =>
+        page.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth),
+      ).toBeGreaterThan(0);
+    }
+  });
+
   test('390×844 真实 SW 首次断网：未访工坊点出框画不白屏，未缓存工具走局部错误边界可重试返回', async ({
     page,
     context,

@@ -622,7 +622,7 @@ export default function App() {
               type="button"
               className="sj-btn sj-btn--subtle"
               data-action="open-outframe-standalone"
-              title="打开圣地巡礼贴图出框画（2,748 张全库离线贴图 + 简单调色）"
+              title="打开圣地巡礼贴图出框画（2,748 张贴图，支持搜索和简单调色）"
               onClick={handleOpenOutFrameStandalone}
             >
               🖼️ 出框画

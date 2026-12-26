@@ -197,7 +197,7 @@ const chunkOutput = {
 
 export default defineConfig({
   root: projectRoot,
-  base: isAndroidTarget ? './' : '/Seichi-Junrei/',
+  base: isAndroidTarget ? './' : WEB_BASE,
   resolve: {
     alias: {
       '@': path.resolve(projectRoot, 'src'),
@@ -220,6 +220,7 @@ export default defineConfig({
             registerType: 'autoUpdate',
             includeAssets: ['favicon.svg', 'pwa-icon.svg'],
             manifest: {
+              lang: 'zh-CN',
               name: 'Seichi-Junrei · 日本全境 60 天双季圣地巡礼剧场手账',
               short_name: 'Seichi-Junrei',
               description:
@@ -244,11 +245,11 @@ export default defineConfig({
               cleanupOutdatedCaches: true,
               navigateFallback: 'index.html',
               navigateFallbackDenylist: [
-                /^\/Seichi-Junrei\/assets\//,
+                /^\/Seichi-Junrei\/(?:assets|stickers)\//,
               ],
               globPatterns: [
-                'index.html',
-                '{favicon.svg,pwa-icon.svg,registerSW.js,manifest.webmanifest}',
+                // 图标和应用清单已由插件加入预缓存。
+                '{index.html,registerSW.js}',
                 'assets/index-*.{js,css}',
                 'assets/OutFrameStudioModal-*.js',
               ],

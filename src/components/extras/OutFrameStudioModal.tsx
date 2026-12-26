@@ -1259,7 +1259,7 @@ const StickerLibrary = React.memo(function StickerLibrary(
         {localTools}
         <div className="ofs-empty" role="alert">
           <strong>暂时无法打开贴图库</strong>
-          <p>可继续使用本地角色图，或重新读取离线素材。</p>
+          <p>可以先导入本地角色图。网页版首次加载贴图库需要联网。</p>
           <button type="button" onClick={() => setAttempt((value) => value + 1)}>
             重新读取贴图库
           </button>
@@ -1272,7 +1272,7 @@ const StickerLibrary = React.memo(function StickerLibrary(
     return (
       <div className="ofs-library">
         {localTools}
-        <p className="ofs-empty" role="status">正在打开本机贴图库…</p>
+        <p className="ofs-empty" role="status">正在打开贴图库…</p>
       </div>
     );
   }

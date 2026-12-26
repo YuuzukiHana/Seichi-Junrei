@@ -89,7 +89,7 @@ export const TOOLBOX_GROUPS: readonly ToolboxGroupMeta[] = [
         id: 'outframe-studio',
         icon: '🖼️',
         title: '圣地巡礼贴图出框画工坊',
-        subtitle: '2,748 张 89 分类离线透明贴图 · 按番置顶/跨番搜索 · 4 层真前后遮挡 · 8 套调色预设与高清导出',
+        subtitle: '89 个分类，共 2,748 张透明贴图 · 关联作品置顶与跨番搜索 · 4 层前后遮挡 · 8 套调色预设与高清导出',
         badge: '新功能',
       },
       {
