@@ -1,6 +1,6 @@
 # Android 网页资源签名发布
 
-客户端固定检查 [稳定通道清单](https://yuuzukihana.github.io/Seichi-Junrei/updates/release-manifest.json)。本版 APK 内置发布序号为 `1`，原生壳 `versionCode` 也是 `1`。这两个数分别管理。网页包不能更新原生插件、权限或 APK。修改原生壳需要另行签名安装，此版本遇到不兼容的壳版本会跳过该网页包。
+客户端固定检查 [稳定通道清单](https://yuuzukihana.github.io/Seichi-Junrei/updates/release-manifest.json)。1.0.0 和 1.0.1 的内置网页发布序号均为 `1`。两版原生壳的 `versionCode` 分别为 `1` 和 `2`。1.0.1 更换了桌面图标，已安装 1.0.0 的用户可直接覆盖安装。网页包不能更新原生插件、权限或 APK。修改原生壳需要另行签名安装，此版本遇到不兼容的壳版本会跳过该网页包。
 
 ## 生成离线发布文件
 
@@ -13,15 +13,15 @@ node scripts/sign-ota.mjs 输入目录 输出目录 发布序号 最低壳版本
 首次建立通道可用以下命令。调用方通过二进制标准输入写入 PKCS#8 DER 并关闭输入流，避免通过命令行、文本管道、日志或临时文件传递密钥内容。
 
 ```text
-node scripts/sign-ota.mjs dist-android out/updates 1 1 1 - --manifest-only
+node scripts/sign-ota.mjs dist-android out/updates 1 1 2 - --manifest-only
 ```
 
 此模式仅允许内置序号 `1`。脚本计算完整归档的散列与大小，仅输出 `out/updates/release-manifest.json`。客户端不会为内置序号请求分片。请选择新的独立输出目录，避免将更新文件放进 `dist-android`、`public` 或下一次构建的输入。
 
-以后为兼容当前原生壳的新版网页包生成完整文件时使用递增序号，例如
+以后发布新版网页包时使用递增序号。以下示例假设已验证网页包兼容两个原生版本。仅支持 1.0.1 时，请将最低壳版本也设为 `2`。
 
 ```text
-node scripts/sign-ota.mjs dist-android out/updates 2 1 1 -
+node scripts/sign-ota.mjs dist-android out/updates 2 1 2 -
 ```
 
 如已有仓库外的私钥文件，也可将最后的 `-` 换成 PKCS#8 DER 或 PEM 文件路径。脚本拒绝覆盖同一序号。先将 `updates/2/part-000.bin` 起的全部分片按原路径放到通道，再更新清单。后续 Pages 部署要保留通道内容。已失败或撤回的序号不可复用。需要回滚内容时，以更高序号签名已知可用的旧构建。

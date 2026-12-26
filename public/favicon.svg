@@ -1,11 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="28" fill="#17263C"/>
-  <circle cx="64" cy="58" r="34" stroke="#7BC7FF" stroke-width="2.5" stroke-dasharray="4 4"/>
-  <circle cx="64" cy="58" r="18" stroke="#EAF4FF" stroke-width="1.5" opacity="0.7"/>
-  <path d="M64 24v68M30 58h68M40 34l48 48M88 34L40 82" stroke="#7BC7FF" stroke-width="1.4" opacity="0.5"/>
-  <path d="M40 94c14-12 28-14 48-24" stroke="#9EE6CF" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="52" cy="88" r="4.5" fill="#FFFFFF"/>
-  <circle cx="66" cy="82" r="4.5" fill="#FFFFFF"/>
-  <circle cx="80" cy="74" r="4.5" fill="#FFFFFF"/>
-  <path d="M22 106h84" stroke="#EAF4FF" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="18 18 72 72">
+  <rect x="18" y="18" width="72" height="72" rx="16" fill="#FAF8F2"/>
+  <path fill="#16283F" fill-rule="evenodd" d="M36.4,42H42.1Q43.5,42 43.5,43.4V63.2C43.5,72 39.5,76.5 31.8,76.5H31Q29.5,76.5 29.5,75V70.8Q29.5,69.5 31,69.3C33.8,69 35,67.3 35,63.7V43.4Q35,42 36.4,42Z M51.9,42H57Q58.3,42 58.3,43.3V45C60.4,42.4 63.6,41.2 67.3,41.2C75.1,41.2 81,47.2 81,55.6C81,64 75.1,70 67.3,70C63.9,70 60.8,68.8 59,66.6V75.1Q59,76.5 57.6,76.5H51.9Q50.5,76.5 50.5,75.1V43.4Q50.5,42 51.9,42Z M65.6,48.5C61.5,48.5 58.4,51.5 58.4,55.6C58.4,59.7 61.5,62.7 65.6,62.7C69.7,62.7 72.8,59.7 72.8,55.6C72.8,51.5 69.7,48.5 65.6,48.5Z"/>
+  <path fill="#E84140" d="M39.25,27.75A5.25,5.25 0 1,1 39.25,38.25A5.25,5.25 0 1,1 39.25,27.75Z"/>
 </svg>

@@ -179,11 +179,12 @@ describe('今日速览与桌面小组件进度语义（区分季节与首站/下
 });
 
 describe('Android 原生桌面小组件源码契约校验（纯静态，不触发 APK 打包）', () => {
-  const rootDir = resolve(__dirname, '../..');
+  const androidMain = resolve(__dirname, '../../android/app/src/main');
+  const widgetPackage = resolve(androidMain, 'java/io/github/seichijunrei/app');
 
   it('SeichiWidgetBridgePlugin 白名单 SNAPSHOT_FIELDS 每一项都在 isValidFieldValue 中存在类型分支', () => {
     const javaSource = readFileSync(
-      resolve(rootDir, 'android-templates/SeichiWidgetBridgePlugin.java'),
+      resolve(widgetPackage, 'SeichiWidgetBridgePlugin.java'),
       'utf8',
     );
 
@@ -208,11 +209,11 @@ describe('Android 原生桌面小组件源码契约校验（纯静态，不触�
 
   it('SeichiTodayWidgetProvider 与布局 XML 正确绑定 widget_spot_role 且读屏不写死「下一站」', () => {
     const provider = readFileSync(
-      resolve(rootDir, 'android-templates/SeichiTodayWidgetProvider.java'),
+      resolve(widgetPackage, 'SeichiTodayWidgetProvider.java'),
       'utf8',
     );
     const layoutXml = readFileSync(
-      resolve(rootDir, 'android-templates/widget_seichi_today.xml'),
+      resolve(androidMain, 'res/layout/widget_seichi_today.xml'),
       'utf8',
     );
 

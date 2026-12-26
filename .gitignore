@@ -5,6 +5,7 @@ playwright-report
 test-results
 .codex-logs
 /handoff.md
+/交付/
 透卡素材库
 progress-dashboard.html
 progress-state.json
