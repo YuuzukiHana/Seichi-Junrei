@@ -10,6 +10,7 @@ const config: CapacitorConfig = {
     cleartext: false,
   },
   android: {
+    appendUserAgent: 'Seichi-Junrei/1.0 (https://github.com/YuuzukiHana/Seichi-Junrei)',
     allowMixedContent: false,
     backgroundColor: '#0e1624',
     captureInput: true,

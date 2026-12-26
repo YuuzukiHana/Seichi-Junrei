@@ -392,6 +392,16 @@ export default function App() {
         setToolboxOpen(false);
         return true;
       }
+      // A Leaflet detail card sits below the editor in the Android back stack.
+      if (import.meta.env.VITE_APP_TARGET === 'android') {
+        const close = Array.from(document.querySelectorAll<HTMLAnchorElement>(
+          '.scm-popup .leaflet-popup-close-button',
+        )).find(button => button.getClientRects().length > 0);
+        if (close) {
+          close.click();
+          return true;
+        }
+      }
       return false;
     });
   }, [stampSpot, commandOpen, activeTool, toolboxOpen]);
