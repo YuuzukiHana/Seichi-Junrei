@@ -6,7 +6,7 @@
     android:background="@drawable/widget_bg_card"
     android:baselineAligned="false"
     android:clickable="true"
-    android:contentDescription="铃兰巡礼手账，轻触打开今日行程"
+    android:contentDescription="圣地巡礼手账，轻触打开今日行程"
     android:focusable="true"
     android:gravity="center_vertical"
     android:layoutDirection="ltr"
@@ -239,7 +239,7 @@
         android:gravity="start|center_vertical"
         android:includeFontPadding="false"
         android:maxLines="1"
-        android:text="铃兰巡礼手账 · 返程前请确认末班车"
+        android:text="圣地巡礼手账 · 返程前请确认末班车"
         android:textColor="#E6C993"
         android:textSize="11sp" />
 

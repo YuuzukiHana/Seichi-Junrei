@@ -11,6 +11,29 @@ const isAndroidTarget = process.env.VITE_APP_TARGET === 'android';
 const WEB_BASE = '/Seichi-Junrei/';
 const INITIAL_ASSETS = new Map<string, number>();
 
+// Keep the signed update channel out of Android's own input and the PWA
+// precache. A public web build only serves the manifest and numbered parts.
+const publishChannel: Plugin = {
+  name: 'seichi-publish-update-channel',
+  apply: 'build',
+  writeBundle(options) {
+    if (!options.dir) return;
+    const source = path.join(projectRoot, 'updates');
+    if (!fs.existsSync(source)) return;
+    for (const item of fs.readdirSync(source, { recursive: true, withFileTypes: true })) {
+      const file = path.join(item.parentPath, item.name);
+      const name = path.relative(source, file).replace(/\\/g, '/');
+      if (item.isDirectory() && /^[1-9]\d{0,9}$/.test(name)) continue;
+      if (!item.isFile() || !/^(?:release-manifest\.json|[1-9]\d{0,9}\/part-\d{3}\.bin)$/.test(name)) {
+        throw new Error('Unexpected file in update channel: ' + name);
+      }
+      const destination = path.join(options.dir, 'updates', name);
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.copyFileSync(file, destination);
+    }
+  },
+};
+
 interface ViteChunkMetadata {
   importedCss?: Set<string>;
   importedAssets?: Set<string>;
@@ -215,6 +238,7 @@ export default defineConfig({
     react(),
     ...(!isAndroidTarget
       ? [
+          publishChannel,
           collectInitialAssets,
           VitePWA({
             registerType: 'autoUpdate',

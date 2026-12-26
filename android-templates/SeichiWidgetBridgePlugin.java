@@ -13,7 +13,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Capacitor 7 原生桌面小组件桥接插件。
+ * Capacitor 原生桌面小组件桥接插件。
  *
  * MainActivity 在初始化 Bridge 前调用
  * registerPlugin(SeichiWidgetBridgePlugin.class) 注册本地插件。

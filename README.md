@@ -34,6 +34,12 @@ npm run preview        # 本地预览生产构建页面
 - 目标部署仓库：`YuuzukiHana/Seichi-Junrei`（GitHub Pages 预览地址：`https://yuuzukihana.github.io/Seichi-Junrei/`）
 - Android 版使用独立的相对路径构建，随包提供全部 2,748 张离线贴图和缩略图。系统相册或文档选择器负责导出，分享行程时使用公开预览网址。联网更新策略见 [更新说明](./docs/github-ota-update-plan.md)。
 
+## Android 发行版
+
+Android 8.0 及以上系统可以安装。新建工程副本后先运行 `npm ci` 与 `npm run cap:sync`，再从 `android` 目录运行 `./gradlew :app:assembleRelease`。Windows 可运行 `gradlew.bat :app:assembleRelease`。需要 Android SDK 37、Build Tools 36 和兼容的 JDK。发布前使用自己的发行密钥签署 APK。只有同一把密钥签署的新版才能覆盖安装。
+
+网页资源从 [稳定通道](https://yuuzukihana.github.io/Seichi-Junrei/updates/release-manifest.json) 自动检查。移动网络和 Wi-Fi 均可下载签名更新，下一次冷启动才载入。首次内置版本只校验清单，不重复下载。完整资源更新约 213 MiB，下载时请留意流量。发布方法与失败回退见 [Android 更新说明](./scripts/OTA.md)。
+
 ## 许可协议（License）
 
 本项目源码采用 **MIT + NO CLAUDE License (`MITNC-1.0`)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`），属于 **Source-Available License**（非 OSI 开源协议）。

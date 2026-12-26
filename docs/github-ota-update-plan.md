@@ -1,8 +1,8 @@
-# Seichi-Junrei 未来 Android APK 联网自动接收 GitHub 更新方案
+# Seichi-Junrei Android 联网更新
 
-> **当前门禁与实现状态**：
-> - 本模块当前处于**「架构设计文档 + 纯逻辑决策与单测基线（[otaUpdatePlan.ts](../src/utils/otaUpdatePlan.ts)，265 项单测全过）」阶段，尚未接入运行时自动联网下载**；
-> - 当前**未推送 GitHub 源码、未部署预览页、未封装任何 APK、未启用远程自动发布**；未来 APK 封装及上线前仍须用户本人另行许可。
+> **1.0.0 已接入原生更新。** 以 [当前签名协议和发布步骤](../scripts/OTA.md) 与 [客户端实现](../android/app/src/main/java/io/github/seichijunrei/app/SeichiUpdates.java) 为准。稳定通道通过 GitHub Pages 提供 P-256 签名清单，客户端在任意网络检查，先验证包和原生版本，再于下次冷启动试用。普通源码提交只部署预览网页。仅发布新的已签名资源序号才会触发客户端下载。
+>
+> 下文保留早期设计与 [TypeScript 决策模型](../src/utils/otaUpdatePlan.ts) 的背景，其中示例字段、签名算法和原生升级提示属于早期方案。当前客户端跳过不兼容的壳版本，原生安装需要手动完成。
 > - **用户已确认的三项关键策略**：目标仓库 `YuuzukiHana/Seichi-Junrei`；方案 A（2,748 张压缩 WebP 贴图及缩略图共 5,496 文件 / 205.22 MiB 随仓库公开提交，排除 2.71 GB 原始图库）；未来 APK 联网后**自动检查、全网络（Wi-Fi 与蜂窝）自动下载经校验的资源包、下次启动自动生效**，而涉及原生壳层变更的 APK 安装仍须用户本人另行确认。
 
 ---

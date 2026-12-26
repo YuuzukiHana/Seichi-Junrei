@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">圣地巡礼</string>
+    <string name="title_activity_main">圣地巡礼</string>
+    <string name="package_name">io.github.seichijunrei.app</string>
+    <string name="custom_url_scheme">io.github.seichijunrei.app</string>
+    <string name="seichi_ota_key" translatable="false">MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEyQqRfoXoqYOP3l4wLRZvleXgpc7ZHoSNoSg9unRhp/k2xrwQHu8lJv7/Gz6PovcHrUbO/WvtX85qG5mmwbAhCw==</string>
+</resources>

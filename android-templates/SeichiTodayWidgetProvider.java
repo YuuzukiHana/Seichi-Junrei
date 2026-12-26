@@ -18,7 +18,7 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 /**
- * 铃兰巡礼手账桌面小组件。
+ * 圣地巡礼手账桌面小组件。
  *
  * AndroidManifest.xml 中的 receiver 使用本类，并通过
  * android.appwidget.provider 元数据关联 @xml/seichi_widget_info。
@@ -283,12 +283,12 @@ public final class SeichiTodayWidgetProvider extends AppWidgetProvider {
 
         views.setTextViewText(
                 R.id.widget_transit_warning,
-                "铃兰巡礼手账 · 返程前请确认末班车"
+                "圣地巡礼手账 · 返程前请确认末班车"
         );
 
         views.setContentDescription(
                 R.id.widget_root,
-                "铃兰巡礼手账，冬季篇，Day 01，东京，"
+                "圣地巡礼手账，冬季篇，Day 01，东京，"
                         + "从池袋的乐队街区走到下北泽。"
                         + "当日首站池袋站。轻触打开今日行程。"
         );
@@ -377,7 +377,7 @@ public final class SeichiTodayWidgetProvider extends AppWidgetProvider {
         }
 
         if (headerDetail.isEmpty()) {
-            headerDetail = "铃兰巡礼手账";
+            headerDetail = "圣地巡礼手账";
         }
 
         String dayDate = dayNumber + " · " + headerDetail;
@@ -418,7 +418,7 @@ public final class SeichiTodayWidgetProvider extends AppWidgetProvider {
         }
 
         if (transitWarning.isEmpty()) {
-            transitWarning = "铃兰巡礼手账 · 返程前请确认末班车";
+            transitWarning = "圣地巡礼手账 · 返程前请确认末班车";
         }
 
         views.setTextViewText(
@@ -488,7 +488,7 @@ public final class SeichiTodayWidgetProvider extends AppWidgetProvider {
 
         StringBuilder description = new StringBuilder();
 
-        description.append("铃兰巡礼手账，")
+        description.append("圣地巡礼手账，")
                 .append(summer ? "夏季篇" : "冬季篇")
                 .append("，")
                 .append(dayNumber);
