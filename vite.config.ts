@@ -19,6 +19,14 @@ const publishChannel: Plugin = {
     if (!options.dir) return;
     const source = path.join(projectRoot, 'updates');
     if (!fs.existsSync(source)) return;
+    // Keep the published channel and its neighbour available across a Pages
+    // cutover. Older 213 MiB bundles stay in Git, outside the live website.
+    const manifest = JSON.parse(fs.readFileSync(path.join(source, 'release-manifest.json'), 'utf8'));
+    const { release } = JSON.parse(Buffer.from(manifest.payload, 'base64').toString('utf8'));
+    if (!Number.isSafeInteger(release) || release < 1) throw new Error('Invalid OTA release');
+    const versions = fs.readdirSync(source).filter(name => /^[1-9]\d{0,9}$/.test(name))
+      .map(Number).sort((a, b) => b - a);
+    const published = new Set([release, versions.find(version => version !== release)]);
     for (const item of fs.readdirSync(source, { recursive: true, withFileTypes: true })) {
       const file = path.join(item.parentPath, item.name);
       const name = path.relative(source, file).replace(/\\/g, '/');
@@ -26,6 +34,7 @@ const publishChannel: Plugin = {
       if (!item.isFile() || !/^(?:release-manifest\.json|[1-9]\d{0,9}\/part-\d{3}\.bin)$/.test(name)) {
         throw new Error('Unexpected file in update channel: ' + name);
       }
+      if (name.includes('/') && !published.has(Number(name.split('/')[0]))) continue;
       const destination = path.join(options.dir, 'updates', name);
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.copyFileSync(file, destination);
@@ -150,6 +159,8 @@ const chunkOutput = {
 
 export default defineConfig({
   root: projectRoot,
+  // Do not optimize HTML from previous native builds or private QA folders.
+  optimizeDeps: { entries: ['index.html'] },
   base: isAndroidTarget ? './' : WEB_BASE,
   define: {
     'import.meta.env.SEICHI_BUNDLED_STICKERS': isAndroidTarget

@@ -1,4 +1,12 @@
 import * as React from 'react';
+import { ArrowDown, ArrowUp, CopyPlus, Layers, Trash2 } from 'lucide-react';
+import {
+  editStickerStack,
+  initialStickerStack,
+  type StickerArtwork,
+  type StickerEdit,
+  type TransformUpdater,
+} from '@/utils/outframeLayers';
 import { LibraryOffline } from '@/web/OfflinePanel';
 import { savedSticker, usableOffline, useOffline, webPacks } from '@/web/offline';
 import type { Season, Spot, WorkCatalogEntry } from '@/types/travel';
@@ -19,8 +27,6 @@ import {
   clampColorAdjust,
   isDefaultColorAdjust,
   resetColorAdjust,
-  buildCanvasFilterString,
-  applyColorAdjustToImageData,
   type SimpleColorAdjust,
   type ColorGradePreset,
 } from '@/utils/outframeColorPresets';
@@ -30,6 +36,7 @@ import {
   exportOutOfFrameImage,
   computeCanvasDimensions,
   computeFrameLayout,
+  stickerSourcePoint,
   clampTransform,
   type OutFrameCompositionState,
   type OutFrameStyle,
@@ -65,12 +72,19 @@ type StudioState = OutFrameCompositionState & {
 };
 
 type CharacterTransform = OutFrameCompositionState['characterTransform'];
-type TransformUpdater = (previous: CharacterTransform) => CharacterTransform;
 type Raster = HTMLImageElement | HTMLCanvasElement;
+
+interface StudioSticker {
+  id: number;
+  image: Raster;
+  transform: CharacterTransform;
+  color: SimpleColorAdjust;
+  label: string;
+}
 
 interface StudioSources {
   photo: Raster | null;
-  character: Raster | null;
+  stickers: StudioSticker[];
 }
 
 interface CoastScene {
@@ -78,21 +92,7 @@ interface CoastScene {
   character: HTMLCanvasElement;
 }
 
-type Artwork =
-  | { kind: 'coast' }
-  | {
-      kind: 'catalog';
-      item: StickerAssetItem;
-      image: HTMLImageElement;
-    }
-  | {
-      kind: 'local';
-      name: string;
-      original: HTMLCanvasElement;
-      transparent: boolean;
-      cutout: HTMLCanvasElement | null;
-    }
-  | null;
+type Artwork = StickerArtwork | null;
 
 interface PendingArtwork {
   id: string | null;
@@ -732,151 +732,20 @@ function cutLocalBackground(original: HTMLCanvasElement): HTMLCanvasElement {
   }
 }
 
-/**
- * 已支持 colorGrade 的合成器直接接收编辑状态。
- * 旧版合成器使用独立调色缓冲区，复用统一的滤镜与像素调色实现。
- * 已处理的调色字段不再传给旧版合成器，避免重复应用。
- */
-const ENGINE_HAS_COLOR_GRADE =
-  'colorGrade' in createDefaultOutFrameCompositionState();
-
-function createGradeBuffer(longEdge: number, pixelBudget: number) {
-  let previous: Raster | null = null;
-  let previousFilter = '';
-  let surface: HTMLCanvasElement | null = null;
-
-  function clear(): void {
-    releaseCanvas(surface);
-    surface = null;
-    previous = null;
-    previousFilter = '';
-  }
-
-  function read(source: Raster | null, input: SimpleColorAdjust): Raster | null {
-    const adjust = clampColorAdjust(input);
-
-    if (!source || isDefaultColorAdjust(adjust)) {
-      clear();
-      return source;
-    }
-
-    const filter = buildCanvasFilterString(adjust);
-    if (surface && source === previous && filter === previousFilter) {
-      return surface;
-    }
-
-    const w = 'naturalWidth' in source ? source.naturalWidth : source.width;
-    const h = 'naturalHeight' in source ? source.naturalHeight : source.height;
-
-    if (w < 1 || h < 1) throw new Error('图片尚未完成解码。');
-
-    const factor = Math.min(
-      1,
-      longEdge / Math.max(w, h),
-      Math.sqrt(pixelBudget / (w * h)),
-    );
-    const width = Math.max(1, Math.floor(w * factor));
-    const height = Math.max(1, Math.floor(h * factor));
-
-    previous = null;
-    if (!surface) surface = makeCanvas(width, height);
-    if (surface.width !== width) surface.width = width;
-    if (surface.height !== height) surface.height = height;
-
-    const ctx = context2d(surface);
-    ctx.clearRect(0, 0, width, height);
-    ctx.save();
-
-    try {
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-
-      let filtered = false;
-      if (typeof ctx.filter === 'string') {
-        ctx.filter = filter;
-        filtered = ctx.filter !== 'none' && ctx.filter !== '';
-      }
-
-      ctx.drawImage(source, 0, 0, width, height);
-
-      if (!filtered) {
-        const pixels = ctx.getImageData(0, 0, width, height);
-        ctx.putImageData(applyColorAdjustToImageData(pixels, adjust), 0, 0);
-      }
-    } finally {
-      ctx.restore();
-    }
-
-    previous = source;
-    previousFilter = filter;
-    return surface;
-  }
-
-  return { read, clear };
-}
-
-function createStudioRenderer(longEdge: number, pixelBudget: number) {
-  const photo = createGradeBuffer(longEdge, pixelBudget);
-  const character = createGradeBuffer(longEdge, pixelBudget);
-
-  function prepare(
-    state: StudioState,
-    sources: StudioSources,
-  ): { state: OutFrameCompositionState; sources: StudioSources } {
-    if (ENGINE_HAS_COLOR_GRADE) {
-      return { state, sources };
-    }
-
-    const { colorGrade, ...composition } = state;
-
-    return {
-      state: composition,
-      sources: {
-        photo: photo.read(sources.photo, colorGrade.photo),
-        character: character.read(sources.character, colorGrade.character),
-      },
-    };
-  }
-
-  function clear(): void {
-    photo.clear();
-    character.clear();
-  }
-
-  return { prepare, clear };
-}
-
 async function exportPng(
   state: StudioState,
   sources: StudioSources,
   quality: ExportQuality,
 ): Promise<DownloadFile> {
-  const renderer = createStudioRenderer(4096, 14_000_000);
-
-  try {
-    const prepared = renderer.prepare(state, sources);
-    const result: OutFrameExportResult = await exportOutOfFrameImage(
-      prepared.state,
-      prepared.sources,
-      {
-        format: 'png',
-        quality: EXPORT_QUALITIES[quality],
-      },
-    );
-
-    const { blob, width, height, filename } = result;
-
-    if (blob.type !== 'image/png' || !blob.size) {
-      throw new Error('PNG 编码失败，请尝试标准清晰度。');
-    }
-
-    return { blob, width, height, filename };
-  } finally {
-    renderer.clear();
+  const { blob, width, height, filename } = await exportOutOfFrameImage(
+    state, sources, { format: 'png', quality: EXPORT_QUALITIES[quality] },
+  );
+  if (blob.type !== 'image/png' || !blob.size) {
+    throw new Error('PNG 编码失败，请尝试标准清晰度。');
   }
+  return { blob, width, height, filename };
 }
 
-/** 合成器输出无损 PNG，WebP 在本机以完整输出尺寸重新编码。 */
 async function encodeWebP(png: DownloadFile): Promise<DownloadFile> {
   const canvas = await readRaster(
     png.blob,
@@ -948,21 +817,34 @@ function useStudioMedia(
 ) {
   const [scene, setScene] = React.useState<CoastScene | null>(null);
   const [photo, setPhoto] = React.useState<HTMLCanvasElement | null>(null);
-  const [artwork, setArtwork] = React.useState<Artwork>({ kind: 'coast' });
+  const [stack, dispatch] = React.useReducer(editStickerStack, undefined, initialStickerStack);
+  const active = stack.layers.find(layer => layer.id === stack.selectedId);
+  const artwork = active?.artwork ?? null;
   const [loadingPhoto, setLoadingPhoto] = React.useState(false);
   const [pending, setPending] = React.useState<PendingArtwork | null>(null);
   const [cache] = React.useState(() => createStickerImageCache(12));
-
   const photoRevision = React.useRef(0);
-  const artRevision = React.useRef(0);
-  const cutFrame = React.useRef<number | null>(null);
-
-  const original = artwork?.kind === 'local' ? artwork.original : null;
-  const cutout = artwork?.kind === 'local' ? artwork.cutout : null;
+  const generation = React.useRef(0);
+  const queue = React.useRef(Promise.resolve());
+  const ownedCanvases = React.useRef(new Set<HTMLCanvasElement>());
 
   useCanvasLifetime(photo);
-  useCanvasLifetime(original);
-  useCanvasLifetime(cutout);
+
+  // Selection and z-order changes never dispose another layer's pixels.
+  // Duplicates may still refer to the same original or cutout.
+  React.useEffect(() => {
+    const retained = new Set<HTMLCanvasElement>();
+    for (const layer of stack.layers) {
+      const art = layer.artwork;
+      if (art.kind !== 'local') continue;
+      retained.add(art.original);
+      if (art.cutout) retained.add(art.cutout);
+    }
+    for (const canvas of ownedCanvases.current) {
+      if (!retained.has(canvas)) releaseCanvas(canvas);
+    }
+    ownedCanvases.current = retained;
+  }, [stack.layers]);
 
   React.useLayoutEffect(() => {
     let created: CoastScene | null = null;
@@ -982,52 +864,63 @@ function useStudioMedia(
     };
   }, [season, report]);
 
-  React.useLayoutEffect(() => {
-    return () => {
-      photoRevision.current += 1;
-      artRevision.current += 1;
-      if (cutFrame.current !== null) {
-        window.cancelAnimationFrame(cutFrame.current);
-        cutFrame.current = null;
-      }
-      cache.clear();
-    };
+  React.useLayoutEffect(() => () => {
+    photoRevision.current += 1;
+    generation.current += 1;
+    for (const canvas of ownedCanvases.current) releaseCanvas(canvas);
+    ownedCanvases.current.clear();
+    cache.clear();
   }, [cache]);
 
-  const chooseSticker = React.useCallback((item: StickerAssetItem): void => {
-    const revision = ++artRevision.current;
-    setPending({
-      id: item.id,
-      message: `正在载入 ${item.character || item.variant || '高清贴图'}…`,
-    });
-    triggerLightHaptic();
-
-    const load = async () => {
-      const blob = webPacks ? await savedSticker(item, false) : undefined;
-      if (!blob) return cache.load(item, import.meta.env.BASE_URL);
-      const url = URL.createObjectURL(blob);
+  // Keep tap order even when a slow network image precedes a cached one.
+  // A failed decode affects only that entry. Closing cancels the whole queue.
+  const enqueue = React.useCallback((
+    status: PendingArtwork,
+    run: (current: () => boolean) => Promise<void>,
+    fallback: string,
+  ): Promise<void> => {
+    const epoch = generation.current;
+    const current = () => epoch === generation.current;
+    setPending(previous => previous ?? status);
+    const task = queue.current.then(async () => {
+      if (!current()) return;
+      setPending(status);
       try {
-        return await cache.load(url);
+        await run(current);
+      } catch (error) {
+        if (current()) report(errorText(error, fallback), true);
       } finally {
-        URL.revokeObjectURL(url);
-        cache.delete(url);
+        if (current() && task === queue.current) setPending(null);
       }
-    };
-    void load().then(
-      (image) => {
-        if (artRevision.current !== revision) return;
-        setArtwork({ kind: 'catalog', item, image });
-        setPending(null);
-      },
-      () => {
-        if (artRevision.current !== revision) return;
-        setPending(null);
-        report(webPacks && !navigator.onLine
-          ? '这张贴图尚未保存。请选用离线贴图，或导入本地图片。'
-          : '这张高清贴图暂时无法读取，请重试或选择其他贴图。', true);
-      },
-    );
-  }, [cache, report]);
+    });
+    queue.current = task;
+    return task;
+  }, [report]);
+
+  const chooseSticker = React.useCallback((item: StickerAssetItem): void => {
+    triggerLightHaptic();
+    void enqueue({
+      id: item.id,
+      message: `正在添加 ${item.character || item.variant || '高清贴图'}…`,
+    }, async (current) => {
+      const blob = webPacks ? await savedSticker(item, false) : undefined;
+      if (!current()) return;
+      const url = blob && URL.createObjectURL(blob);
+      try {
+        const image = url
+          ? await cache.load(url)
+          : await cache.load(item, import.meta.env.BASE_URL);
+        if (current()) dispatch({ type: 'add', artwork: { kind: 'catalog', item, image } });
+      } finally {
+        if (url) {
+          URL.revokeObjectURL(url);
+          cache.delete(url);
+        }
+      }
+    }, webPacks && !navigator.onLine
+      ? '这张贴图尚未保存。请选用离线贴图，或导入本地图片。'
+      : '这张高清贴图暂时无法读取，请重试或选择其他贴图。');
+  }, [cache, enqueue]);
 
   const importImage = React.useCallback(async (
     file: File,
@@ -1038,111 +931,66 @@ function useStudioMedia(
       return;
     }
 
-    const isPhoto = destination === 'photo';
-    const revisionRef = isPhoto ? photoRevision : artRevision;
-    const revision = ++revisionRef.current;
-
-    if (isPhoto) {
-      setLoadingPhoto(true);
-    } else {
-      setPending({ id: null, message: '正在读取本地角色图…' });
+    if (destination === 'character') {
+      return enqueue({ id: null, message: '正在添加本地贴图…' }, async (current) => {
+        const image = await readRaster(file, 3840, 9_000_000);
+        let attached = false;
+        try {
+          if (!current()) return;
+          const pixels = context2d(image).getImageData(0, 0, image.width, image.height);
+          const transparent = hasTransparency(pixels);
+          if (transparent && !hasVisiblePixels(pixels)) {
+            throw new Error('这张图片完全透明，请选择其他角色图。');
+          }
+          dispatch({ type: 'add', artwork: {
+            kind: 'local', name: file.name || '本地角色图', original: image,
+            transparent, cutout: null,
+          } });
+          attached = true;
+          triggerLightHaptic();
+        } finally {
+          if (!attached) releaseCanvas(image);
+        }
+      }, '图片读取失败，请尝试其他图片格式。');
     }
 
-    let owned: HTMLCanvasElement | null = null;
-
+    const revision = ++photoRevision.current;
+    setLoadingPhoto(true);
     try {
-      const image = await readRaster(
-        file,
-        isPhoto ? 4096 : 3840,
-        isPhoto ? 14_000_000 : 9_000_000,
-      );
-      owned = image;
-
-      if (revision !== revisionRef.current) return;
-
-      if (isPhoto) {
-        setPhoto(image);
-        resetPhotoTransform();
-        report('实景照已导入，可在框体面板微调取景。');
-      } else {
-        const pixels = context2d(image).getImageData(0, 0, image.width, image.height);
-        const transparent = hasTransparency(pixels);
-
-        if (transparent && !hasVisiblePixels(pixels)) {
-          throw new Error('这张图片完全透明，请选择其他角色图。');
-        }
-
-        setArtwork({
-          kind: 'local',
-          name: file.name || '本地角色图',
-          original: image,
-          transparent,
-          cutout: null,
-        });
-
-        report(
-          transparent
-            ? '已保留角色图的原有透明度。'
-            : '角色图已导入，可使用本机一键抠底。',
-        );
+      const image = await readRaster(file, 4096, 14_000_000);
+      if (revision !== photoRevision.current) {
+        releaseCanvas(image);
+        return;
       }
-
-      owned = null;
+      setPhoto(image);
+      dispatch({ type: 'dismiss-sample' });
+      resetPhotoTransform();
       triggerLightHaptic();
     } catch (error) {
-      if (revision === revisionRef.current) {
+      if (revision === photoRevision.current) {
         report(errorText(error, '图片读取失败，请尝试其他图片格式。'), true);
       }
     } finally {
-      releaseCanvas(owned);
-      if (revision === revisionRef.current) {
-        if (isPhoto) setLoadingPhoto(false);
-        else setPending(null);
-      }
+      if (revision === photoRevision.current) setLoadingPhoto(false);
     }
-  }, [report, resetPhotoTransform]);
+  }, [enqueue, report, resetPhotoTransform]);
 
   const toggleCutout = React.useCallback((): void => {
-    if (artwork?.kind !== 'local' || artwork.transparent || pending) return;
-
-    const revision = ++artRevision.current;
-
+    if (!active || artwork?.kind !== 'local' || artwork.transparent || pending) return;
     if (artwork.cutout) {
-      setArtwork({ ...artwork, cutout: null });
-      report('已恢复原始角色图。');
+      dispatch({ type: 'cutout', id: active.id, canvas: null });
       triggerLightHaptic();
       return;
     }
 
-    setPending({ id: null, message: '正在本机识别纯色背景…' });
-
-    cutFrame.current = window.requestAnimationFrame(() => {
-      cutFrame.current = null;
-      if (artRevision.current !== revision) return;
-
-      try {
-        const result = cutLocalBackground(artwork.original);
-        if (artRevision.current !== revision) {
-          releaseCanvas(result);
-          return;
-        }
-        setArtwork({ ...artwork, cutout: result });
-        report('已移除相连的纯色背景，可随时撤销。');
-        triggerLightHaptic();
-      } catch (error) {
-        report(errorText(error, '本机抠底失败，已保留原图。'), true);
-      } finally {
-        if (artRevision.current === revision) setPending(null);
-      }
-    });
-  }, [artwork, pending, report]);
-
-  const toggleArtwork = React.useCallback((): void => {
-    artRevision.current += 1;
-    setPending(null);
-    setArtwork((previous) => previous ? null : { kind: 'coast' });
-    triggerLightHaptic();
-  }, []);
+    void enqueue({ id: null, message: '正在本机识别纯色背景…' }, async (current) => {
+      await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
+      if (!current()) return;
+      const canvas = cutLocalBackground(artwork.original);
+      dispatch({ type: 'cutout', id: active.id, canvas });
+      triggerLightHaptic();
+    }, '本机抠底失败，已保留原图。');
+  }, [active, artwork, pending, enqueue]);
 
   const restorePhoto = React.useCallback((): void => {
     photoRevision.current += 1;
@@ -1152,28 +1000,24 @@ function useStudioMedia(
     triggerLightHaptic();
   }, [resetPhotoTransform]);
 
-  const sources = React.useMemo<StudioSources>(() => ({
-    photo: photo ?? scene?.photo ?? null,
-    character: artwork?.kind === 'catalog'
-      ? artwork.image
-      : artwork?.kind === 'local'
-        ? artwork.cutout ?? artwork.original
-        : artwork?.kind === 'coast'
-          ? scene?.character ?? null
-          : null,
-  }), [photo, scene, artwork]);
+  const sources = React.useMemo<StudioSources>(() => {
+    const stickers: StudioSticker[] = [];
+    for (const layer of stack.layers) {
+      const art = layer.artwork;
+      const image = art.kind === 'catalog' ? art.image
+        : art.kind === 'local' ? art.cutout ?? art.original : scene?.character;
+      if (image) stickers.push({
+        id: layer.id, image, label: artworkLabel(art),
+        transform: layer.transform, color: layer.color,
+      });
+    }
+    return { photo: photo ?? scene?.photo ?? null, stickers };
+  }, [photo, scene, stack.layers]);
 
   return {
-    artwork,
-    sources,
-    pending,
-    loadingPhoto,
+    active, artwork, dispatch, sources, pending, loadingPhoto,
     hasImportedPhoto: photo !== null,
-    chooseSticker,
-    importImage,
-    toggleCutout,
-    toggleArtwork,
-    restorePhoto,
+    chooseSticker, importImage, toggleCutout, restorePhoto,
   };
 }
 
@@ -1186,7 +1030,7 @@ interface LibraryProps {
   onChoose: (item: StickerAssetItem) => void;
   onImport: (file: File, destination: ColorLayer) => Promise<void>;
   onToggleCutout: () => void;
-  onToggleArtwork: () => void;
+  onSample: () => void;
 }
 
 const StickerLibrary = React.memo(function StickerLibrary(
@@ -1224,10 +1068,12 @@ const StickerLibrary = React.memo(function StickerLibrary(
         type="file"
         accept="image/*"
         hidden
+        multiple
         aria-label="选择本地角色图片"
         onChange={(event) => {
-          const file = takeInputFile(event);
-          if (file) void props.onImport(file, 'character');
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = '';
+          for (const file of files) void props.onImport(file, 'character');
         }}
       />
       <div className="ofs-local-actions">
@@ -1237,11 +1083,13 @@ const StickerLibrary = React.memo(function StickerLibrary(
           onClick={() => input.current?.click()}
         >
           <span aria-hidden="true">＋</span>
-          上传本地角色透明图
+          添加本地贴图 · 可多选
         </button>
-        <button type="button" onClick={props.onToggleArtwork}>
-          {artwork ? '移除贴图' : '恢复鲤鱼旗'}
-        </button>
+        {(!artwork || artwork.kind === 'coast') && (
+          <button type="button" onClick={props.onSample}>
+            {artwork ? '移除鲤鱼旗' : '添加鲤鱼旗'}
+          </button>
+        )}
       </div>
       {artwork?.kind === 'local' ? (
         <div className="ofs-local-detail">
@@ -1263,7 +1111,7 @@ const StickerLibrary = React.memo(function StickerLibrary(
         </div>
       ) : (
         <p className="ofs-note">
-          支持本机一键抠底，照片和角色图始终留在本机。
+          可跨番、重复添加。照片和贴图只在本机处理。
         </p>
       )}
     </div>
@@ -1886,7 +1734,7 @@ const ColorPanel = React.memo(function ColorPanel({
             aria-pressed={target === 'character'}
             onClick={() => setTarget('character')}
           >
-            贴图角色
+            选中贴图
             {!isDefaultColorAdjust(grade.character) && <i aria-hidden="true" />}
           </button>
         </div>
@@ -1924,7 +1772,7 @@ const ColorPanel = React.memo(function ColorPanel({
           </button>
         </div>
         <p className="ofs-note">
-          原始亮度、对比度和饱和度均为 100%。一键重置会同时恢复两层。
+          调色预设和一键重置只影响实景照与当前选中的贴图。
         </p>
       </section>
     </div>
@@ -1995,7 +1843,7 @@ function FramePanel({
     <div className="ofs-control-stack">
       <section className="ofs-block">
         <div className="ofs-section-heading">
-          <h3>角色位置</h3>
+          <h3>选中贴图的位置</h3>
           <button type="button" className="ofs-text-button" onClick={onReset}>
             ↺ 重置角色位置
           </button>
@@ -2380,7 +2228,142 @@ function drawFrameGuides(
   }
 }
 
+const StickerMiniature = React.memo(function StickerMiniature({ image }: { image: Raster }) {
+  const ref = React.useRef<HTMLCanvasElement>(null);
+  React.useLayoutEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = context2d(canvas);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const width = 'naturalWidth' in image ? image.naturalWidth : image.width;
+    const height = 'naturalHeight' in image ? image.naturalHeight : image.height;
+    if (!width || !height) return;
+    const scale = Math.min(canvas.width / width, canvas.height / height);
+    const w = width * scale;
+    const h = height * scale;
+    ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+  }, [image]);
+  return <canvas ref={ref} width={80} height={80} aria-hidden="true" />;
+});
+
+type LayerDispatch = React.Dispatch<StickerEdit>;
+
+function StickerStrip({ layers, selectedId, dispatch, busy }: {
+  layers: StudioSticker[];
+  selectedId: number | null;
+  dispatch: LayerDispatch;
+  busy: boolean;
+}) {
+  const rail = React.useRef<HTMLDivElement>(null);
+  const index = layers.findIndex(layer => layer.id === selectedId);
+  React.useLayoutEffect(() => {
+    const list = rail.current;
+    const button = list?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!list || !button) return;
+    const bounds = list.getBoundingClientRect();
+    const item = button.getBoundingClientRect();
+    if (item.right > bounds.right) list.scrollLeft += item.right - bounds.right + 3;
+    else if (item.left < bounds.left) list.scrollLeft -= bounds.left - item.left + 3;
+  }, [selectedId, index, layers.length]);
+
+  if (selectedId === 0 || index === -1) {
+    return (
+      <p className="ofs-layer-hint">
+        <Layers size={16} aria-hidden="true" />
+        {selectedId === 0 ? '示例画面 · 选择贴图开始创作' : '点选贴图可连续添加，也可以多选本地图片'}
+      </p>
+    );
+  }
+
+  const action = (edit: StickerEdit) => {
+    dispatch(edit);
+    triggerLightHaptic();
+  };
+
+  return (
+    <div className="ofs-layers" role="group" aria-label="照片上的贴图" data-count={layers.length}>
+      <div className="ofs-layer-total" aria-live="polite" title="从左到右依次叠放，右侧贴图在上面">
+        <Layers size={16} aria-hidden="true" /><span>{layers.length} 张</span>
+      </div>
+      <div className="ofs-layer-rail" ref={rail} role="group" aria-label="按从后到前的顺序选择贴图">
+        {layers.map((layer, i) => (
+          <button
+            type="button"
+            key={layer.id}
+            className="ofs-layer"
+            data-layer={layer.id}
+            aria-label={`选中第 ${i + 1} 张贴图，${layer.label}`}
+            title={layer.label}
+            aria-pressed={layer.id === selectedId}
+            onClick={() => action({ type: 'select', id: layer.id })}
+          >
+            <StickerMiniature image={layer.image} />
+            <span aria-hidden="true">{i + 1}</span>
+          </button>
+        ))}
+      </div>
+      <div className="ofs-layer-actions">
+        <button type="button" title="向后移动一层" aria-label="向后移动一层"
+          disabled={index === 0} onClick={() => action({ type: 'move', step: -1 })}>
+          <ArrowDown size={16} aria-hidden="true" />后移
+        </button>
+        <button type="button" title="向前移动一层" aria-label="向前移动一层"
+          disabled={index === layers.length - 1} onClick={() => action({ type: 'move', step: 1 })}>
+          <ArrowUp size={16} aria-hidden="true" />前移
+        </button>
+        <button type="button" title="复制选中贴图" aria-label="复制选中贴图"
+          onClick={() => action({ type: 'duplicate' })}>
+          <CopyPlus size={16} aria-hidden="true" />复制
+        </button>
+        <button type="button" className="ofs-delete-layer" title="删除选中贴图" aria-label="删除选中贴图"
+          disabled={busy} onClick={() => action({ type: 'remove' })}>
+          <Trash2 size={16} aria-hidden="true" />删除
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Test only one source pixel per candidate at pointer-down. Transparent gaps in
+// a front sticker should allow direct manipulation of the sticker behind it.
+function pickSticker(
+  canvas: HTMLCanvasElement,
+  stickers: StudioSticker[],
+  state: StudioState,
+  pointer: PointerPoint,
+): number | null {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const point = {
+    x: (pointer.x - rect.left) * canvas.width / rect.width,
+    y: (pointer.y - rect.top) * canvas.height / rect.height,
+  };
+  const layout = computeFrameLayout(canvas.width, canvas.height, state);
+  const inside = (r: typeof layout.innerRect) =>
+    point.x >= r.x && point.x < r.x + r.width && point.y >= r.y && point.y < r.y + r.height;
+  if (!inside(layout.innerRect) && !(point.y <= layout.splitY && inside(layout.popoutClipRect))) return null;
+  const probe = makeCanvas(1, 1);
+  const ctx = probe.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  try {
+    ctx.imageSmoothingEnabled = false;
+    for (let i = stickers.length - 1; i >= 0; i--) {
+      const layer = stickers[i];
+      const pixel = stickerSourcePoint(layer, canvas.width, canvas.height, point);
+      if (!pixel) continue;
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.drawImage(layer.image, pixel.x, pixel.y, 1, 1, 0, 0, 1, 1);
+      if (ctx.getImageData(0, 0, 1, 1).data[3] > 12) return layer.id;
+    }
+    return null;
+  } finally {
+    releaseCanvas(probe);
+  }
+}
+
 interface StudioCanvasProps {
+  selectedId: number | null;
+  dispatch: LayerDispatch;
   state: StudioState;
   sources: StudioSources;
   guides: boolean;
@@ -2389,6 +2372,8 @@ interface StudioCanvasProps {
 }
 
 function StudioCanvas({
+  selectedId,
+  dispatch,
   state,
   sources,
   guides,
@@ -2399,11 +2384,10 @@ function StudioCanvas({
   const pointers = React.useRef(new Map<number, PointerPoint>());
   const scheduled = React.useRef<number | null>(null);
   const latest = React.useRef({ state, sources, guides });
-  const [renderer] = React.useState(() => createStudioRenderer(1920, 3_600_000));
   const [renderError, setRenderError] = React.useState('');
   const [retry, setRetry] = React.useState(0);
   const dimensions = computeCanvasDimensions(state.aspectRatio, 'preview');
-  const interactive = sources.character !== null;
+  const interactive = sources.stickers.length > 0;
 
   React.useLayoutEffect(() => {
     latest.current = { state, sources, guides };
@@ -2419,14 +2403,12 @@ function StudioCanvas({
 
       try {
         const ctx = context2d(canvas);
-        const prepared = renderer.prepare(snapshot.state, snapshot.sources);
-
         renderOutOfFrameComposition(
           ctx,
           canvas.width,
           canvas.height,
-          prepared.state,
-          prepared.sources,
+          snapshot.state,
+          snapshot.sources,
         );
 
         if (snapshot.guides) {
@@ -2435,11 +2417,10 @@ function StudioCanvas({
 
         setRenderError('');
       } catch (error) {
-        renderer.clear();
         setRenderError(errorText(error, '画布绘制失败，请重试或更换图片。'));
       }
     });
-  }, [state, sources, guides, renderer, retry]);
+  }, [state, sources, guides, retry]);
 
   React.useLayoutEffect(() => {
     const activePointers = pointers.current;
@@ -2450,13 +2431,12 @@ function StudioCanvas({
         scheduled.current = null;
       }
       activePointers.clear();
-      renderer.clear();
     };
-  }, [renderer]);
+  }, []);
 
   React.useEffect(() => {
     pointers.current.clear();
-  }, [sources.character, state.aspectRatio]);
+  }, [sources.stickers.length, state.aspectRatio]);
 
   React.useEffect(() => {
     const canvas = canvasRef.current;
@@ -2501,7 +2481,12 @@ function StudioCanvas({
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
 
-    active.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const point = { x: event.clientX, y: event.clientY };
+    if (active.size === 0 && sources.stickers.length > 1) {
+      const hit = pickSticker(event.currentTarget, sources.stickers, state, point);
+      if (hit !== null && hit !== selectedId) dispatch({ type: 'select', id: hit });
+    }
+    active.set(event.pointerId, point);
 
     try {
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -2583,7 +2568,7 @@ function StudioCanvas({
         tabIndex={interactive ? 0 : -1}
         aria-label={
           interactive
-            ? '出框画实时预览。拖动角色，双指或滚轮缩放，也可用方向键移动、加减键缩放、Home 键重置。'
+            ? '出框画实时预览。点选贴图后拖动，双指或滚轮缩放，也可用方向键移动、加减键缩放、Home 键重置。'
             : '出框画实时预览。请选择一张贴图。'
         }
         onPointerDown={pointerDown}
@@ -2738,7 +2723,7 @@ function StudioSession({
   const cameraInput = React.useRef<HTMLInputElement>(null);
   const albumInput = React.useRef<HTMLInputElement>(null);
 
-  const [state, setState] = React.useState<StudioState>(
+  const [composition, setState] = React.useState<StudioState>(
     () => createInitialState(initialSpot, season),
   );
 
@@ -2779,25 +2764,6 @@ function StudioSession({
     setState((previous) => ({ ...previous, ...patch }));
   }, []);
 
-  const changeGrade = React.useCallback((colorGrade: ColorGrade): void => {
-    setState((previous) => ({ ...previous, colorGrade }));
-  }, []);
-
-  const transform = React.useCallback((update: TransformUpdater): void => {
-    setState((previous) => ({
-      ...previous,
-      characterTransform: clampTransform(update(previous.characterTransform)),
-    }));
-  }, []);
-
-  const resetTransform = React.useCallback((): void => {
-    setState((previous) => ({
-      ...previous,
-      characterTransform: createDefaultOutFrameCompositionState().characterTransform,
-    }));
-    triggerLightHaptic();
-  }, []);
-
   const resetPhotoTransform = React.useCallback((): void => {
     setState((previous) => ({
       ...previous,
@@ -2806,6 +2772,28 @@ function StudioSession({
   }, []);
 
   const media = useStudioMedia(season, resetPhotoTransform, report);
+  const { dispatch, active } = media;
+  const state = React.useMemo<StudioState>(() => ({
+    ...composition,
+    characterTransform: active?.transform ?? composition.characterTransform,
+    colorGrade: { photo: composition.colorGrade.photo, character: active?.color ?? composition.colorGrade.character },
+  }), [composition, active]);
+
+  const changeGrade = React.useCallback((colorGrade: ColorGrade): void => {
+    setState(previous => ({
+      ...previous, colorGrade: { ...previous.colorGrade, photo: colorGrade.photo },
+    }));
+    dispatch({ type: 'color', color: colorGrade.character });
+  }, [dispatch]);
+
+  const transform = React.useCallback((update: TransformUpdater): void => {
+    dispatch({ type: 'transform', update });
+  }, [dispatch]);
+
+  const resetTransform = React.useCallback((): void => {
+    transform(() => createDefaultOutFrameCompositionState().characterTransform);
+    triggerLightHaptic();
+  }, [transform]);
 
   const progress = saving
     ? `正在生成 ${saving === 'png' ? 'PNG' : 'WebP'} 高清图片…`
@@ -2814,7 +2802,6 @@ function StudioSession({
       : media.pending?.message ?? '';
 
   const busy = saving !== null || media.loadingPhoto || media.pending !== null;
-  const currentArtwork = artworkLabel(media.artwork);
 
   const openPanel = (next: PanelId): void => {
     if (next !== panel) {
@@ -2921,7 +2908,7 @@ function StudioSession({
               <p className="ofs-ellipsis">
                 {initialSpot
                   ? `📍 ${initialSpot.nameZh} · ${initialSpot.prefecture}`
-                  : '把旅途的风景，装进一张相纸。'}
+                  : '点选可叠加 · 拖动移位 · 双指或滚轮缩放'}
               </p>
             </div>
           </div>
@@ -2978,27 +2965,30 @@ function StudioSession({
               <button
                 type="button"
                 className="ofs-position-reset"
+                disabled={!active}
                 onClick={resetTransform}
               >
                 <span aria-hidden="true">↺</span>
-                重置角色位置
+                重置位置
               </button>
             </div>
 
             <StudioCanvas
               state={state}
               sources={media.sources}
+              selectedId={active?.id ?? null}
+              dispatch={dispatch}
               guides={guides}
               onTransform={transform}
               onReset={resetTransform}
             />
 
-            <div className="ofs-preview-caption">
-              <span className="ofs-ellipsis" title={currentArtwork}>
-                {currentArtwork}
-              </span>
-              <span>拖动移位 · 双指或滚轮缩放</span>
-            </div>
+            <StickerStrip
+              layers={media.sources.stickers}
+              selectedId={active?.id ?? null}
+              dispatch={dispatch}
+              busy={busy}
+            />
           </section>
 
           <section className="ofs-drawer" aria-label="出框画编辑面板">
@@ -3047,7 +3037,7 @@ function StudioSession({
                 onChoose={media.chooseSticker}
                 onImport={media.importImage}
                 onToggleCutout={media.toggleCutout}
-                onToggleArtwork={media.toggleArtwork}
+                onSample={() => dispatch(active ? { type: 'remove' } : { type: 'add', artwork: { kind: 'coast' } })}
               />
             </div>
 
@@ -3098,6 +3088,7 @@ function StudioSession({
                     type="button"
                     key={choice.id}
                     data-quality={choice.id}
+                    title={`${choice.label} · ${dimensions.width} × ${dimensions.height}`}
                     aria-pressed={quality === choice.id}
                     disabled={saving !== null}
                     onClick={() => setQuality(choice.id)}
@@ -3463,7 +3454,6 @@ dialog.ofs-modal {
 .ofs-modal .ofs-header-actions,
 .ofs-modal .ofs-offline,
 .ofs-modal .ofs-section-heading,
-.ofs-modal .ofs-preview-caption,
 .ofs-modal .ofs-local-detail,
 .ofs-modal .ofs-results,
 .ofs-modal .ofs-results-title {
@@ -3649,21 +3639,127 @@ dialog.ofs-modal {
   color: var(--ofs-danger);
 }
 
-.ofs-modal .ofs-preview-caption {
-  gap: 12px;
-  justify-content: space-between;
+.ofs-modal .ofs-layer-hint,
+.ofs-modal .ofs-layers {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
   color: var(--ofs-muted);
-  font-size: 12px;
-  min-height: 22px;
+  min-height: 54px;
+  margin: 0;
 }
 
-.ofs-modal .ofs-preview-caption span:first-child {
-  font-weight: 650;
-  color: var(--ofs-ink);
+.ofs-modal .ofs-layer-hint {
+  justify-content: center;
+  font-size: 13px;
+  text-align: center;
 }
 
-.ofs-modal .ofs-preview-caption span:last-child {
+.ofs-modal .ofs-layers {
+  padding: 5px 7px 5px 11px;
+  border-radius: 15px;
+  background-color: var(--ofs-paper);
+  border: 1px solid var(--ofs-line);
+  box-shadow: 0 2px 7px var(--ofs-shadow);
+}
+
+.ofs-modal .ofs-layer-total {
   flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--ofs-accent);
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ofs-modal .ofs-layer-rail {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 5px;
+  padding: 1px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ofs-line) transparent;
+}
+
+.ofs-modal button.ofs-layer {
+  position: relative;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  background: var(--ofs-stage);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 2px;
+  touch-action: pan-x;
+}
+
+.ofs-modal .ofs-layer canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ofs-modal .ofs-layer > span {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  border-radius: 6px 1px 7px 1px;
+  font-size: 10px;
+  background: var(--ofs-raised);
+  color: var(--ofs-muted);
+  min-width: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ofs-modal .ofs-layer[aria-pressed="true"] {
+  border-color: var(--ofs-accent);
+  box-shadow: inset 0 0 0 1px var(--ofs-paper);
+}
+
+.ofs-modal .ofs-layer[aria-pressed="true"] > span {
+  color: var(--ofs-on-accent);
+  background: var(--ofs-accent);
+}
+
+.ofs-modal .ofs-layer-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding-left: 6px;
+  border-left: 1px solid var(--ofs-line);
+}
+
+.ofs-modal .ofs-layer-actions button {
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  padding: 5px 8px;
+  color: var(--ofs-ink);
+  font-size: 12px;
+}
+
+.ofs-modal .ofs-layer-actions .ofs-delete-layer {
+  color: var(--ofs-danger);
+}
+
+@media (max-width: 1130px) {
+  .ofs-modal .ofs-layer-actions button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 3px;
+    min-width: 38px;
+    font-size: 11px;
+    line-height: 1.15;
+    border-radius: 8px;
+  }
 }
 
 .ofs-modal .ofs-drawer {
@@ -3827,6 +3923,10 @@ dialog.ofs-modal {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 7px;
+}
+
+.ofs-modal .ofs-local-actions .ofs-upload:only-child {
+  grid-column: 1 / -1;
 }
 
 .ofs-modal button.ofs-upload {
@@ -4626,7 +4726,7 @@ dialog.ofs-modal {
 
   .ofs-modal .ofs-layout {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 47%) minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 50%) minmax(0, 1fr) auto;
     grid-template-areas:
       "preview"
       "drawer"
@@ -4634,11 +4734,11 @@ dialog.ofs-modal {
   }
 
   .ofs-modal .ofs-layout[data-expanded="true"] {
-    grid-template-rows: minmax(0, 29%) minmax(0, 1fr) auto;
+    grid-template-rows: minmax(168px, 31%) minmax(0, 1fr) auto;
   }
 
   .ofs-modal .ofs-preview {
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     padding: 8px max(9px, env(safe-area-inset-right, 0px))
       0 max(9px, env(safe-area-inset-left, 0px));
   }
@@ -4666,8 +4766,36 @@ dialog.ofs-modal {
     padding: 10px 4px 13px;
   }
 
-  .ofs-modal .ofs-preview-caption {
+  .ofs-modal .ofs-layer-hint,
+  .ofs-modal .ofs-layers {
+    width: min(640px, 100%);
+    margin: 0 auto 7px;
+    min-height: 47px;
+    gap: 6px;
+    padding: 2px 4px 2px 7px;
+    font-size: 12px;
+  }
+
+  .ofs-modal .ofs-layer-hint {
+    min-height: 25px;
+    margin-top: -4px;
+  }
+
+  .ofs-modal .ofs-layer-rail {
+    scrollbar-width: none;
+  }
+
+  .ofs-modal .ofs-layer-actions {
+    gap: 0;
+    padding-left: 3px;
+  }
+
+  .ofs-modal .ofs-layer-rail::-webkit-scrollbar {
     display: none;
+  }
+
+  .ofs-modal .ofs-layout[data-expanded="true"] .ofs-stage {
+    padding-block: 5px;
   }
 
   .ofs-modal .ofs-drawer {
@@ -4787,6 +4915,15 @@ dialog.ofs-modal {
 }
 
 @media (max-width: 380px) {
+  .ofs-modal .ofs-layer-actions button {
+    min-width: 35px;
+  }
+
+  .ofs-modal .ofs-layers {
+    gap: 4px;
+    padding-inline: 5px 2px;
+  }
+
   .ofs-modal h2 {
     font-size: 16px;
   }
@@ -4866,6 +5003,31 @@ dialog.ofs-modal {
   }
 }
 
+@media (max-width: 350px) {
+  .ofs-modal .ofs-emblem {
+    display: none;
+  }
+
+  .ofs-modal h2 {
+    font-size: 14px;
+  }
+
+  .ofs-modal .ofs-layer-rail {
+    gap: 3px;
+  }
+
+  .ofs-modal .ofs-layer-hint {
+    font-size: 11px;
+  }
+
+}
+
+@media (max-width: 304px) {
+  .ofs-modal .ofs-quality small {
+    display: none;
+  }
+}
+
 @media (max-width: 959px) and (max-height: 520px) {
   .ofs-modal .ofs-header {
     padding-block: 4px;
@@ -4884,7 +5046,7 @@ dialog.ofs-modal {
   }
 
   .ofs-modal .ofs-layout[data-expanded="true"] {
-    grid-template-rows: 130px minmax(250px, 1fr) auto;
+    grid-template-rows: 168px minmax(250px, 1fr) auto;
   }
 
   .ofs-modal .ofs-export {

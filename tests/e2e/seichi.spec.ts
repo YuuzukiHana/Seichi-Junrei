@@ -679,6 +679,9 @@ test.describe('真实 PWA Service Worker 缓存与 390×844 断网韧性验收',
     await expect.poll(() => sticker.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
     await sticker.click();
     await expect(sticker).toHaveAttribute('aria-pressed', 'true');
+    await studio.locator('.ofs-sticker').nth(1).click();
+    await expect(studio.locator('.ofs-layer')).toHaveCount(2);
+    await expect(studio.locator('.ofs-layer').last()).toHaveAttribute('aria-pressed', 'true');
     const download = reopen.waitForEvent('download');
     await studio.getByRole('button', { name: '导出 PNG' }).click();
     const png = await download;

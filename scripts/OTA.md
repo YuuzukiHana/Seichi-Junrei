@@ -4,7 +4,7 @@
 
 ## 生成离线发布文件
 
-第 3 版网页资源兼容原生壳 1 和 2。构建时设置 `VITE_OTA_RELEASE=3` 并运行 `npm run build:android`，不需要重建 APK。客户端在「巡礼地图 → 已保存」显示当前资源版本。后续发布应同步递增环境变量和签名序号，保留当前发布的分片直到新清单生效。
+第 4 版网页资源支持同一张照片叠加多张贴图，兼容原生壳 1 和 2。构建时设置 `VITE_OTA_RELEASE=4` 并运行 `npm run build:android`，不需要重建 APK。客户端在「巡礼地图 → 已保存」显示当前资源版本。后续发布应同步递增环境变量和签名序号。
 
 使用 Node.js 22.2 或更高版本、与目标 APK 对应的 `dist-android` 构建产物、P-256 私钥。Android 公钥资源 `R.string.seichi_ota_key` 使用单行标准 Base64 编码的 DER SPKI。私钥与 Android APK 签名密钥分开保管。脚本不会构建、访问网络或部署。
 
@@ -23,10 +23,10 @@ node scripts/sign-ota.mjs dist-android out/updates 1 1 2 - --manifest-only
 以后发布新版网页包时使用递增序号。以下示例假设已验证网页包兼容两个原生版本。仅支持 1.0.1 时，请将最低壳版本也设为 `2`。
 
 ```text
-node scripts/sign-ota.mjs dist-android out/updates 2 1 2 -
+node scripts/sign-ota.mjs dist-android out/updates 4 1 2 -
 ```
 
-如已有仓库外的私钥文件，也可将最后的 `-` 换成 PKCS#8 DER 或 PEM 文件路径。脚本拒绝覆盖同一序号。先将 `updates/2/part-000.bin` 起的全部分片按原路径放到通道，再更新清单。后续 Pages 部署要保留通道内容。已失败或撤回的序号不可复用。需要回滚内容时，以更高序号签名已知可用的旧构建。
+如已有仓库外的私钥文件，也可将最后的 `-` 换成 PKCS#8 DER 或 PEM 文件路径。脚本拒绝覆盖同一序号。先将 `updates/4/part-000.bin` 起的全部分片按原路径放到通道，再更新清单。Pages 构建保留清单指向的版本和其他版本中序号最大的一个。这样可提前放置待发布分片，发布后仍能完成上版下载。历史分片仍在 Git 中。已失败或撤回的序号不可复用。需要回滚内容时，以更高序号签名已知可用的旧构建。
 
 ## 客户端如何判定和回退
 

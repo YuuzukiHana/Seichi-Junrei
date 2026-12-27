@@ -178,9 +178,17 @@ export interface OutFrameCompositionState {
   brushMasks?: OutFrameBrushMask[];
 }
 
+export interface OutFrameSticker {
+  image: CanvasImageSource;
+  transform: OutFrameCharacterTransform;
+  color?: OutFrameColorAdjust;
+}
+
 export interface OutFrameSources {
   photo: CanvasImageSource | null;
-  character: CanvasImageSource | null;
+  /** 兼容原有单张构图。提供 stickers 时以从后到前的图层列表为准。 */
+  character?: CanvasImageSource | null;
+  stickers?: readonly OutFrameSticker[];
 }
 
 export interface OutFrameLayout {
@@ -250,7 +258,7 @@ interface RenderScene extends OutFrameDimensions {
   colorGrade: OutFrameColorGrade;
   layout: OutFrameLayout;
   photo: RasterSource | null;
-  character: CharacterPlacement | null;
+  characters: Array<{ placement: CharacterPlacement; color: OutFrameColorAdjust }>;
   brushes: PreparedBrush[];
 }
 
@@ -1180,6 +1188,27 @@ function placeCharacter(
   };
 }
 
+/** 将预览上的点逆变换到贴图源像素，供点击选层时检查透明度。 */
+export function stickerSourcePoint(
+  sticker: OutFrameSticker,
+  width: number,
+  height: number,
+  point: OutFramePoint,
+): OutFramePoint | null {
+  const source = resolveSource(sticker.image);
+  if (!source) return null;
+  const placed = placeCharacter(source, width, height, sticker.transform);
+  if (!placed) return null;
+  const dx = point.x - placed.centerX;
+  const dy = point.y - placed.centerY;
+  const cos = Math.cos(placed.rotation);
+  const sin = Math.sin(placed.rotation);
+  const x = 0.5 + (dx * cos + dy * sin) * (placed.flipX ? -1 : 1) / placed.width;
+  const y = 0.5 + (dy * cos - dx * sin) / placed.height;
+  if (x < 0 || y < 0 || x >= 1 || y >= 1) return null;
+  return { x: Math.floor(source.width * x), y: Math.floor(source.height * y) };
+}
+
 function stampCharacter(
   ctx: OutFrameRenderingContext,
   character: CharacterPlacement,
@@ -1831,14 +1860,11 @@ function compositeCharacter(
   ctx: OutFrameRenderingContext,
   scene: RenderScene,
   front: boolean,
+  character: CharacterPlacement,
+  charGrade: OutFrameColorAdjust,
 ): void {
-  const { width, height, character, state, layout } = scene;
-
-  if (!character) {
-    return;
-  }
-
-  const charGrade = scene.colorGrade.character;
+  const { width, height, state, layout } = scene;
+  if (front && tileInsidePhoto(character.bounds, layout)) return;
   const gradeEnabled = !isDefaultColorAdjust(charGrade);
 
   const tintEnabled =
@@ -2035,7 +2061,9 @@ function paintInsideFrame(
       );
     }
 
-    compositeCharacter(ctx, scene, false);
+    for (const { placement, color } of scene.characters) {
+      compositeCharacter(ctx, scene, false, placement, color);
+    }
   });
 }
 
@@ -2779,7 +2807,7 @@ function paintPopout(
   ctx: OutFrameRenderingContext,
   scene: RenderScene,
 ): void {
-  if (!scene.character) {
+  if (!scene.characters.length) {
     return;
   }
 
@@ -2812,7 +2840,9 @@ function paintPopout(
       clipRect(ctx, layout.popoutClipRect);
     }
 
-    compositeCharacter(ctx, scene, true);
+    for (const { placement, color } of scene.characters) {
+      compositeCharacter(ctx, scene, true, placement, color);
+    }
   });
 }
 
@@ -2848,19 +2878,31 @@ export function renderOutOfFrameComposition(
     state,
   );
 
+  const colorGrade = normalizeColorGrade(state.colorGrade);
+  const layers: readonly OutFrameSticker[] = sources.stickers ?? (sources.character
+    ? [{ image: sources.character, transform: state.characterTransform }]
+    : []);
+  const characters: RenderScene['characters'] = [];
+  for (const layer of layers) {
+    const placement = placeCharacter(
+      resolveSource(layer.image), pixelWidth, pixelHeight, layer.transform,
+    );
+    if (placement) {
+      characters.push({
+        placement,
+        color: layer.color ? clampColorAdjust(layer.color) : colorGrade.character,
+      });
+    }
+  }
+
   const scene: RenderScene = {
     width: pixelWidth,
     height: pixelHeight,
     state,
-    colorGrade: normalizeColorGrade(state.colorGrade),
+    colorGrade,
     layout,
     photo: resolveSource(sources.photo),
-    character: placeCharacter(
-      resolveSource(sources.character),
-      pixelWidth,
-      pixelHeight,
-      state.characterTransform,
-    ),
+    characters,
     brushes: prepareBrushes(
       state.brushMasks,
       pixelWidth,
