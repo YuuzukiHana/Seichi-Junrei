@@ -201,6 +201,11 @@ export const TOOLBOX_GROUPS: readonly ToolboxGroupMeta[] = [
   },
 ];
 
+export const TOOLBOX_COUNT = TOOLBOX_GROUPS.reduce(
+  (count, group) => count + group.items.length,
+  0,
+);
+
 export interface ToolboxDrawerProps {
   open: boolean;
   season: Season;
@@ -274,7 +279,7 @@ export function ToolboxDrawer({
         <header className="sj-toolbox-head">
           <div>
             <span className="sj-toolbox-eyebrow">
-              SEICHI TOOLBOX · {tripYearLabel(start)} {season === 'winter' ? '冬季篇' : '夏季篇'} · 19 项工具按需加载
+              SEICHI TOOLBOX · {tripYearLabel(start)} {season === 'winter' ? '冬季篇' : '夏季篇'} · {TOOLBOX_COUNT} 项工具按需加载
             </span>
             <h2>巡礼百宝箱</h2>
           </div>
@@ -318,7 +323,7 @@ export function ToolboxDrawer({
               className={`sj-pill ${activeGroup === 'all' ? 'is-active' : ''}`}
               onClick={() => setActiveGroup('all')}
             >
-              全部 (19)
+              全部 ({TOOLBOX_COUNT})
             </button>
             {TOOLBOX_GROUPS.map((group) => (
               <button

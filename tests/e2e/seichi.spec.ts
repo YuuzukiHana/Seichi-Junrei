@@ -102,7 +102,10 @@ test.describe('Seichi-Junrei 可重复双端 UI 回归与性能基线（隔离 S
     await openTools.click();
     const tools = page.locator('.sj-tool-card');
     await expect(tools).toHaveCount(20);
-    for (let i = 0; i < 20; i++) {
+    const toolCount = await tools.count();
+    await expect(page.locator('.sj-toolbox-head .sj-toolbox-eyebrow')).toContainText(`${toolCount} 项工具`);
+    await expect(page.getByRole('tab', { name: `全部 (${toolCount})`, exact: true })).toBeVisible();
+    for (let i = 0; i < toolCount; i++) {
       if (!await page.locator('.sj-toolbox-sheet').isVisible()) await openTools.click();
       await tools.nth(i).click();
       const dialog = page.locator('dialog[open]:visible,[role="dialog"]:visible:not(.sj-toolbox-sheet)').first();

@@ -17,6 +17,7 @@ import {
   lazyRetryable,
 } from '@/components/extras/LazyChunkErrorBoundary';
 import {
+  TOOLBOX_COUNT,
   ToolboxDrawer,
   type ToolboxModalId,
 } from '@/components/extras/ToolboxDrawer';
@@ -810,7 +811,7 @@ export default function App() {
         season={season}
         timeOfDay={timeOfDay}
         collectedStampCount={uniqueStampCount}
-        toolboxOpenCount={20}
+        toolboxOpenCount={TOOLBOX_COUNT}
       />
 
       {/* 4-Group Categorized Toolbox Drawer */}
